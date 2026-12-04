@@ -7,7 +7,7 @@ Inspirada en [pixel-agents](https://github.com/pixel-agents-hq/pixel-agents), qu
 > Nombre provisorio. Estado: **Fases 1 y 2 hechas (núcleo headless). No hay UI todavía.**
 
 Si retomás el trabajo con una sesión nueva, leé en este orden:
-1. `docs/HANDOFF.md` (qué está hecho, qué sigue, cómo probar)
+1. `docs/HANDOFF.md`, y `docs/PHASE-2B-GUIDE.md` para la prueba real pendiente (qué está hecho, qué sigue, cómo probar)
 2. `docs/REQUIREMENTS.md`
 3. `docs/PLAN.md`
 4. `docs/DECISIONS.md` y `docs/CONTEXT.md`

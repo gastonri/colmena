@@ -9,7 +9,7 @@ transcripts ~/.claude-*/projects ──(respaldo)──┘
 |------|-----------|--------|
 | 1 | Cimientos: workspace, cuentas, eventos, store, servidor HTTP, hook | HECHA (commit 508fe22) |
 | 2 | Instalador de hooks, WebSocket, watcher de transcripts | HECHA (commit 6f54bdb) |
-| 2b | **Validar hooks contra Claude Code real** en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | PENDIENTE, bloqueante antes de fiarse del resto |
+| 2b | **Validar hooks contra Claude Code real** (guía: `docs/PHASE-2B-GUIDE.md`) en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | PENDIENTE, bloqueante antes de fiarse del resto |
 | 3 | Shell Tauri 2 + oficina en canvas: zonas por cuenta, personajes, animaciones por estado, lista de agentes. Elegir y licenciar el pack de arte | pendiente |
 | 4 | Notificaciones: burbujas y sonido (espera input / termina) | pendiente |
 | 5 | Lanzar agentes: selector cuenta+proyecto, PTY (`portable-pty`) + xterm.js, siempre con cuenta explícita | pendiente |

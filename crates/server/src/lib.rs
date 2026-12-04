@@ -50,6 +50,7 @@ async fn hook(State(app): State<Shared>, h: HeaderMap, Json(req): Json<HookReque
     if !authorized(&app, &h) {
         return StatusCode::UNAUTHORIZED;
     }
+    log_event(&req);
     let by_dir = account_for_config_dir(&app.accounts, req.config_dir.as_deref().map(Path::new), &app.home);
     let by_transcript = req
         .payload
@@ -60,6 +61,16 @@ async fn hook(State(app): State<Shared>, h: HeaderMap, Json(req): Json<HookReque
     let agent = app.store.lock().unwrap().apply(Envelope { account_id, payload: req.payload });
     app.publish(&agent);
     StatusCode::NO_CONTENT
+}
+
+/// Diagnóstico opcional: `COLMENA_LOG_EVENTS=/ruta/eventos.jsonl` guarda cada request crudo
+/// (incluye prompts y rutas: usar solo para depurar y borrar después).
+fn log_event(req: &HookRequest) {
+    let Some(path) = std::env::var_os("COLMENA_LOG_EVENTS") else { return };
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{}", serde_json::to_string(req).unwrap_or_default());
+    }
 }
 
 #[derive(serde::Deserialize)]
