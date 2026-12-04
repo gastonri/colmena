@@ -149,7 +149,26 @@ async fn accounts(State(app): State<Shared>, h: HeaderMap) -> Result<Json<Vec<Ac
     Ok(Json(app.accounts.clone()))
 }
 
+/// Carpeta con la UI compilada (`ui/dist`): `COLMENA_UI_DIR`, o `ui/dist` junto al repo si existe.
+pub fn ui_dir() -> Option<PathBuf> {
+    let c = std::env::var_os("COLMENA_UI_DIR").map(PathBuf::from).or_else(|| Some(PathBuf::from("ui/dist")))?;
+    c.join("index.html").is_file().then_some(c)
+}
+
 pub fn router(app: Shared) -> Router {
+    router_with_ui(app, ui_dir())
+}
+
+pub fn router_with_ui(app: Shared, ui: Option<PathBuf>) -> Router {
+    let r = api(app);
+    match ui {
+        // Archivos estáticos públicos: no llevan secretos; el token solo gobierna /api y /ws.
+        Some(dir) => r.fallback_service(tower_http::services::ServeDir::new(dir)),
+        None => r,
+    }
+}
+
+fn api(app: Shared) -> Router {
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .route("/api/hook", post(hook))

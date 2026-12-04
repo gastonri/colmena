@@ -10,7 +10,9 @@ transcripts ~/.claude-*/projects ──(respaldo)──┘
 | 1 | Cimientos: workspace, cuentas, eventos, store, servidor HTTP, hook | HECHA (commit 508fe22) |
 | 2 | Instalador de hooks, WebSocket, watcher de transcripts | HECHA (commit 6f54bdb) |
 | 2b | **Validar hooks contra Claude Code real** (guía: `docs/PHASE-2B-GUIDE.md`) en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | PENDIENTE, bloqueante antes de fiarse del resto |
-| 3 | Shell Tauri 2 + oficina en canvas: zonas por cuenta, personajes, animaciones por estado, lista de agentes. Elegir y licenciar el pack de arte | pendiente |
+| 3a | **Oficina en canvas (UI web servida por el servidor)**: sala por cuenta, personajes con animación por estado, panel de agentes, reconexión. Arte procedural de reemplazo | HECHA |
+| 3b | Shell Tauri 2 que envuelve la UI (necesita WebKit; no compila en el contenedor) | pendiente |
+| 3c | Integrar el pack de arte externo (implementar la interfaz de `ui/src/art.ts`) y verificar su licencia | pendiente |
 | 4 | Notificaciones: burbujas y sonido (espera input / termina) | pendiente |
 | 5 | Lanzar agentes: selector cuenta+proyecto, PTY (`portable-pty`) + xterm.js, siempre con cuenta explícita | pendiente |
 | 6 | Uso: puente de `statusLine` por cuenta (contexto restante, límites). Lo más frágil: va al final | pendiente |

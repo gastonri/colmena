@@ -92,6 +92,12 @@ async fn main() {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
     }
     println!("colmena escuchando en 127.0.0.1:{port}");
+    if colmena_server::ui_dir().is_some() {
+        // El token va en la URL: tratarla como secreto (quien la tenga puede ver tus agentes).
+        println!("oficina: http://127.0.0.1:{port}/?token={token}");
+    } else {
+        println!("(sin UI: compilá `ui/` con `npm run build` o fijá COLMENA_UI_DIR)");
+    }
 
     let app = App::new(token, home, accounts);
     let scan_app = Arc::clone(&app);

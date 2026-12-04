@@ -9,6 +9,7 @@ serde.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws", "query"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]

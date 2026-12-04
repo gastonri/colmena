@@ -9,12 +9,12 @@
 | F4 | Instalar/quitar hooks por cuenta con consentimiento, backup único y sin tocar hooks ajenos | 2 | hecho |
 | F5 | Empujar cambios en vivo por WebSocket (snapshot + eventos) | 2 | hecho |
 | F6 | Adoptar sesiones sin hooks leyendo transcripts recientes | 2 | hecho |
-| F7 | UI de escritorio: oficina en canvas, una zona/color por cuenta, personajes animados por estado | 3 | pendiente |
+| F7 | Oficina en canvas, una sala/color por cuenta, personajes animados por estado | 3a | hecho (web); falta envoltorio de escritorio (3b) |
 | F8 | Notificaciones (burbuja + sonido) cuando un agente espera input/permiso o termina | 4 | pendiente |
 | F9 | Lanzar agentes: elegir cuenta + proyecto, terminal embebida; siempre con `CLAUDE_CONFIG_DIR` explícito (nunca `claude` sin cuenta) | 5 | pendiente |
 | F10 | Uso: contexto restante y límites del plan por cuenta (puente de `statusLine`) | 6 | pendiente |
 | F11 | Sub-agentes/teammates como personajes propios | futuro | idea |
-| F12 | Etiqueta visible de cuenta en cada personaje; panel de lista | 3 | pendiente |
+| F12 | Panel de lista por cuenta con estado y herramienta; nombre de la sala visible | 3a | hecho |
 
 ## No funcionales
 - **Multiplataforma**: macOS (principal), Linux y, si es viable, Windows.

@@ -4,7 +4,9 @@ Oficina pixel-art de escritorio que muestra tus sesiones de Claude Code como per
 **multi-cuenta desde el diseño**: cada cuenta (`CLAUDE_CONFIG_DIR`) es una colmena con su color.
 Inspirada en [pixel-agents](https://github.com/pixel-agents-hq/pixel-agents), que asume una sola cuenta.
 
-> Nombre provisorio. Estado: **Fases 1 y 2 hechas (núcleo headless). No hay UI todavía.**
+> Nombre provisorio. Estado: **Fases 1, 2 y 3a hechas** (núcleo + oficina web). Falta probar hooks reales (2b), el shell de escritorio y el pack de arte.
+
+![Oficina](docs/img/oficina-fase3.png)
 
 Si retomás el trabajo con una sesión nueva, leé en este orden:
 1. `docs/HANDOFF.md`, y `docs/PHASE-2B-GUIDE.md` para la prueba real pendiente (qué está hecho, qué sigue, cómo probar)
@@ -26,4 +28,5 @@ cargo build
 ## Estructura
 - `crates/core`: tipos y reglas sin red (cuentas, eventos, estado de agentes, instalador de hooks).
 - `crates/server`: HTTP + WebSocket (axum), watcher de transcripts, CLI de gestión de hooks.
+- `ui/`: oficina en canvas (Vite + TypeScript). `npm run build`; el servidor la sirve desde `ui/dist` (o `COLMENA_UI_DIR`).
 - `crates/hook`: binario mínimo que Claude Code ejecuta en cada evento y reenvía al servidor.

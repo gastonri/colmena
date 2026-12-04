@@ -1,10 +1,9 @@
 # Handoff (leer primero si retomás)
 
-**Última actualización:** fin de Fase 2. Commits locales: `508fe22` (Fase 1), `6f54bdb` (Fase 2).
+**Última actualización:** Fase 3a hecha (oficina web). Repo remoto: https://github.com/gastonri/colmena (rama `main`).
 
 ## Dónde vive el trabajo
-`/home/user/colmena` en un contenedor efímero de Claude Code en la nube. **No está en GitHub todavía.**
-Si el contenedor se recicla, se pierde: el primer paso es crear el repo remoto y hacer push.
+En `gastonri/colmena` (GitHub). La sesión de la nube lo tiene en `/home/user/colmena`; si se recicla, clonar el remoto.
 
 ## Qué se pidió (resumen del usuario, en español)
 Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-agents, y hacer
@@ -14,12 +13,16 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
 ## Estado
 - Hecho y probado (14 tests + prueba punta a punta con 3 cuentas falsas): cuentas, eventos, store,
   servidor HTTP/WS con token y Origin, hook, instalador/desinstalador, watcher de transcripts.
-- No existe UI ni empaquetado. Tauri no compila en el contenedor (falta WebKit).
+- Hecho en la Fase 3a: UI web en `ui/` (canvas, sala por cuenta, panel, reconexión), 7 tests (vitest) y verificada con capturas de Chromium contra el servidor real. Ver `docs/img/oficina-fase3.png`.
+- No existe el shell de Tauri ni el empaquetado (WebKit no está en el contenedor). El arte es procedural y provisorio.
 - **No probado:** hooks contra Claude Code real; macOS; Windows; `vaastvault-notes` nunca leído.
 
 ## Cómo verificar que todo sigue sano
 ```bash
-cd colmena && cargo test        # esperado: todo verde (14 tests)
+cd colmena && cargo test                         # esperado: todo verde
+cd ui && npm install && npm test && npm run build   # 7 tests + build
+# Ver la oficina: compilar la UI y arrancar el servidor desde la raíz del repo:
+#   ./target/debug/colmena-server   → imprime http://127.0.0.1:<puerto>/?token=… (secreta)
 ```
 Prueba manual con cuentas falsas: ver `README.md` (usar `HOME` y `COLMENA_HOME` temporales).
 
