@@ -1,0 +1,34 @@
+# Requisitos
+
+## Funcionales
+| ID | Requisito | Fase | Estado |
+|----|-----------|------|--------|
+| F1 | Descubrir cuentas (`~/.claude`, `~/.claude-*`) o leer `accounts.json` | 1 | hecho |
+| F2 | Etiquetar cada evento con su cuenta (por `CLAUDE_CONFIG_DIR`, respaldo por ruta del transcript, symlinks resueltos) | 1 | hecho |
+| F3 | Estado por agente: idle / working (+herramienta) / waiting / ended | 1 | hecho |
+| F4 | Instalar/quitar hooks por cuenta con consentimiento, backup único y sin tocar hooks ajenos | 2 | hecho |
+| F5 | Empujar cambios en vivo por WebSocket (snapshot + eventos) | 2 | hecho |
+| F6 | Adoptar sesiones sin hooks leyendo transcripts recientes | 2 | hecho |
+| F7 | UI de escritorio: oficina en canvas, una zona/color por cuenta, personajes animados por estado | 3 | pendiente |
+| F8 | Notificaciones (burbuja + sonido) cuando un agente espera input/permiso o termina | 4 | pendiente |
+| F9 | Lanzar agentes: elegir cuenta + proyecto, terminal embebida; siempre con `CLAUDE_CONFIG_DIR` explícito (nunca `claude` sin cuenta) | 5 | pendiente |
+| F10 | Uso: contexto restante y límites del plan por cuenta (puente de `statusLine`) | 6 | pendiente |
+| F11 | Sub-agentes/teammates como personajes propios | futuro | idea |
+| F12 | Etiqueta visible de cuenta en cada personaje; panel de lista | 3 | pendiente |
+
+## No funcionales
+- **Multiplataforma**: macOS (principal), Linux y, si es viable, Windows.
+- **Rendimiento**: hook sin runtime (binario Rust); servidor residente liviano; app ~10 MB (Tauri).
+- **El hook nunca estorba a Claude**: ante cualquier fallo sale en silencio con código 0, timeout < 1 s.
+- **Seguridad**: servidor solo en `127.0.0.1`; token en `~/.colmena/server.json` (0600); WebSocket valida
+  token y `Origin`; lanzar agentes = ejecución de comandos, por eso exige token.
+- **No destructivo**: nunca editar un `settings.json` que no se entiende; backup del original una sola vez.
+- **Aislamiento por diseño**: ninguna operación mezcla cuentas ni usa una cuenta por defecto implícita.
+- **Privacidad**: los eventos no salen de la máquina. Nada se envía a servicios externos.
+
+## Restricciones y supuestos
+- Desarrollo en un contenedor Linux sin WebKit: Tauri no compila ahí; el núcleo sí. La verificación
+  de escritorio y con cuentas reales se hace en la Mac del usuario.
+- Arte: pack externo con licencia clara para personajes y escenario (candidato: LimeZu
+  "Modern Interiors/Office"; **licencia sin verificar**, descarga probablemente manual desde itch.io).
+- Formato de hooks/payload de Claude Code tomado de conocimiento previo, **sin probar contra una sesión real**.

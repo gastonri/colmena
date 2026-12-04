@@ -1,0 +1,29 @@
+# Plan
+
+```
+hooks por cuenta ──POST──> servidor local (axum + WS) ──> UI (Tauri, canvas)
+transcripts ~/.claude-*/projects ──(respaldo)──┘
+```
+
+| Fase | Contenido | Estado |
+|------|-----------|--------|
+| 1 | Cimientos: workspace, cuentas, eventos, store, servidor HTTP, hook | HECHA (commit 508fe22) |
+| 2 | Instalador de hooks, WebSocket, watcher de transcripts | HECHA (commit 6f54bdb) |
+| 2b | **Validar hooks contra Claude Code real** en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | PENDIENTE, bloqueante antes de fiarse del resto |
+| 3 | Shell Tauri 2 + oficina en canvas: zonas por cuenta, personajes, animaciones por estado, lista de agentes. Elegir y licenciar el pack de arte | pendiente |
+| 4 | Notificaciones: burbujas y sonido (espera input / termina) | pendiente |
+| 5 | Lanzar agentes: selector cuenta+proyecto, PTY (`portable-pty`) + xterm.js, siempre con cuenta explícita | pendiente |
+| 6 | Uso: puente de `statusLine` por cuenta (contexto restante, límites). Lo más frágil: va al final | pendiente |
+| 7 | Empaquetado: release con LTO, instalar el hook en ruta estable, build macOS/Linux/Windows | pendiente |
+
+## Próximos pasos inmediatos
+1. Crear el repo en GitHub (¿`gastonri/colmena`?), conectarlo a la sesión y subir el trabajo.
+2. Prueba real de la Fase 2b en la Mac.
+3. Elegir pack de arte y verificar licencia (descarga manual).
+4. Fase 3.
+
+## Riesgos
+- Esquema de hooks de Claude Code puede cambiar entre versiones.
+- Motores web distintos por SO (WebKit en macOS/Linux, WebView2 en Windows): probar el canvas en cada uno.
+- Envolver el `statusLine` del usuario es frágil.
+- Licencia del arte.
