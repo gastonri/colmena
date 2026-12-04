@@ -1,0 +1,17 @@
+[package]
+name = "colmena-server"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+colmena-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+tempfile = "3"

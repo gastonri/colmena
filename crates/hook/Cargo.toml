@@ -1,0 +1,9 @@
+[package]
+name = "colmena-hook"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+colmena-core.workspace = true
+serde_json.workspace = true
+ureq = { version = "2", default-features = false, features = ["json"] }
