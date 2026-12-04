@@ -1,13 +1,17 @@
 import { render } from "./render";
+import { Sim } from "./sim";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
 
 const st = new State();
+const sim = new Sim();
+const hourParam = new URLSearchParams(location.search).get("hour");   // ?hour=22 fuerza la hora (pruebas)
+let last = 0;
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 const list = document.getElementById("list")!;
 const conn = document.getElementById("conn")!;
-(window as unknown as { __colmena: State }).__colmena = st;      // para pruebas e2e
+Object.assign(window, { __colmena: st, __sim: sim });      // para pruebas e2e
 
 function fit() {
   const r = canvas.getBoundingClientRect(), d = window.devicePixelRatio || 1;
@@ -48,7 +52,10 @@ function connect(delay = 500) {
 connect();
 
 function frame(t: number) {
-  render(ctx, st, canvas.width, canvas.height, t, Date.now());
+  const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;           // tope: una pestaña dormida no teletransporta a nadie
+  last = t;
+  const d = new Date();
+  render(ctx, st, sim, canvas.width, canvas.height, t, Date.now(), dt, hourParam !== null ? Number(hourParam) : d.getHours() + d.getMinutes() / 60);
   panel();
   requestAnimationFrame(frame);
 }

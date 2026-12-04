@@ -13,6 +13,9 @@
 | F8 | Notificaciones (burbuja + sonido) cuando un agente espera input/permiso o termina | 4 | pendiente |
 | F9 | Lanzar agentes: elegir cuenta + proyecto, terminal embebida; siempre con `CLAUDE_CONFIG_DIR` explícito (nunca `claude` sin cuenta) | 5 | pendiente |
 | F10 | Uso: contexto restante y límites del plan por cuenta (puente de `statusLine`) | 6 | pendiente |
+| F13 | Oficina viva: los agentes entran y salen por la puerta, caminan, se sientan, hacen descansos, se duermen y su escritorio refleja la herramienta en uso | 3d | hecho |
+| F14 | Los personajes nunca salen de la sala de su cuenta (aislamiento visible) | 3d | hecho |
+| F15 | Ambiente: ciclo día/noche por la hora real, ventanas, reloj, mascota | 3d | hecho |
 | F11 | Sub-agentes/teammates como personajes propios | futuro | idea |
 | F12 | Panel de lista por cuenta con estado y herramienta; nombre de la sala visible | 3a | hecho |
 

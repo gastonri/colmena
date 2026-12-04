@@ -1,71 +1,123 @@
-import { drawBubble, drawCharacter, drawDesk, Frame, shade, SPRITE_H, SPRITE_SCALE, SPRITE_W, TILE } from "./art";
-import { layoutOffice, UNKNOWN } from "./layout";
-import { ENDED_LINGER_MS, State } from "./state";
+import { clockFromHour, nightAlpha, skyColor } from "./ambient";
+import { isThinking, poseFor, screenFor, urgency } from "./activity";
+import { BODY_H, drawBody, drawBubble, drawDesk, shade, TILE } from "./art";
+import { drawCabinet, drawCat, drawCoffee, drawConfetti, drawFloor, drawPlant, drawSofaBack, drawSofaFront, drawWall, drawWater, drawZ } from "./draw";
+import { geomOf, seatLocal } from "./geom";
+import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
+import { Sim, type Actor } from "./sim";
+import type { State } from "./state";
 import type { Agent } from "./types";
 
 const base = (p: string | null) => (p ? p.split(/[\\/]/).filter(Boolean).pop() ?? "" : "");
+const FONT = "ui-monospace,Menlo,monospace";
+const BOTTOM_MARGIN = 40;                                          // espacio bajo la última sala: los personajes entran por ahí
 
-export function frameFor(a: Agent, t: number): Frame {
-  if (a.status !== "working") return "idle";
-  return Math.floor(t / 180) % 2 ? "typeA" : "typeB";
-}
-
-export function render(ctx: CanvasRenderingContext2D, st: State, w: number, h: number, t: number, now: number) {
+export function render(ctx: CanvasRenderingContext2D, st: State, sim: Sim, w: number, h: number, t: number, now: number, dt: number, hour: number) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#14161c"; ctx.fillRect(0, 0, w, h);
   const agents = st.visible(now);
   const office = layoutOffice(st.accounts, agents, st.order);
-  if (!office.rooms.length) { return emptyMessage(ctx, w, h); }
+  if (!office.rooms.length) return emptyMessage(ctx, w, h);
+  sim.update(now, dt, office, agents);
 
-  const fit = Math.min(w / (office.w * TILE), h / (office.h * TILE));
-  const s = Math.max(0.5, Math.floor(fit * 2) / 2);                    // escala en pasos de 0.5: píxeles nítidos
-  ctx.setTransform(s, 0, 0, s, Math.floor((w - office.w * TILE * s) / 2), 12);
-  ctx.imageSmoothingEnabled = false;
-
+  const fit = Math.min(w / (office.w * TILE), h / (office.h * TILE + BOTTOM_MARGIN));
+  const s = Math.max(0.5, Math.floor(fit * 2) / 2);                 // escala en pasos de 0.5: píxeles nítidos
+  const ox = Math.floor((w - office.w * TILE * s) / 2);
   for (const r of office.rooms) {
-    const px = r.x * TILE, py = r.y * TILE, pw = r.w * TILE;
-    const col = r.account.color;
-    for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) {   // piso en damero teñido
-      ctx.fillStyle = shade(col, (tx + ty) % 2 ? 0.22 : 0.26);
-      ctx.fillRect(px + tx * TILE, py + ty * TILE, TILE, TILE);
-    }
-    ctx.fillStyle = shade(col, 0.55); ctx.fillRect(px, py, pw, TILE * 2);   // pared
-    ctx.fillStyle = col; ctx.fillRect(px, py + TILE * 2 - 3, pw, 3);        // zócalo con el color de la cuenta
-    ctx.fillStyle = "#fff"; ctx.font = "bold 13px ui-monospace,Menlo,monospace";
-    ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillText(r.account.id === UNKNOWN ? "sin cuenta" : r.account.name, px + 8, py + TILE);
-
-    for (const seat of r.seats) {
-      const occupant = agents.find((a) => office.seatOf.get(a.session_id) === seat);
-      drawSeat(ctx, seat.x * TILE, seat.y * TILE, occupant, col, t, now, st);
-    }
+    ctx.setTransform(s, 0, 0, s, ox + r.x * TILE * s, 12 + r.y * TILE * s);
+    ctx.imageSmoothingEnabled = false;
+    drawRoom(ctx, r, office, agents, sim, st, t, now, hour);
   }
 }
 
-function drawSeat(ctx: CanvasRenderingContext2D, x: number, y: number, a: Agent | undefined, color: string, t: number, now: number, st: State) {
-  const deskX = x + 4, deskY = y + 46;
-  if (!a) { drawDesk(ctx, deskX, deskY, "off", color); return; }
-  const ended = a.status === "ended";
-  const since = st.endedAt.get(a.session_id);
-  ctx.globalAlpha = ended ? Math.max(0.15, 0.55 * (1 - (now - (since ?? now)) / ENDED_LINGER_MS)) : 1;
-  const bob = a.status === "idle" ? Math.round(Math.sin(t / 700 + (a.session_id.length)) * 1) : 0;   // respira
-  drawCharacter(ctx, x + 17, y + 14 + bob, frameFor(a, t), color, a.session_id);
-  drawDesk(ctx, deskX, deskY, a.status === "working" ? "on" : "dim", color);
-  ctx.globalAlpha = 1;
+function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents: Agent[], sim: Sim, st: State, t: number, now: number, hour: number) {
+  const g = geomOf(r), col = r.account.color, w = g.w, h = g.h;
+  const actors = [...sim.actors.values()].filter((a) => a.roomId === r.account.id);
+  const mine = agents.filter((a) => office.roomOf.get(a.session_id) === r);
 
-  if (a.status === "waiting") {                                           // pide atención: rebota y parpadea
-    const hop = Math.round(Math.abs(Math.sin(t / 250)) * 4);
-    drawBubble(ctx, x + 23 + SPRITE_W * SPRITE_SCALE / 2 - 9, y - 6 - hop, "!", Math.floor(t / 400) % 2 ? "#ffd23f" : "#ff8f3f");
+  drawFloor(ctx, w, h, col);
+  drawWall(ctx, w, col, skyColor(hour), g.windows, clockFromHour(hour), g.clock.x, g.clock.y);
+  ctx.fillStyle = "#fff"; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText(r.account.id === UNKNOWN ? "sin cuenta" : r.account.name, 8, 14);
+
+  // 1) puestos: cuerpo sentado (si hay) y escritorio encima, que le tapa las piernas
+  for (const seat of r.seats) {
+    const ag = mine.find((a) => office.seatOf.get(a.session_id) === seat);
+    const act = ag ? sim.actors.get(ag.session_id) : undefined;
+    const { sx, sy } = seatLocal(r, seat);
+    const seated = act && act.at === "desk" && act.sit > 0;
+    if (seated) drawSeated(ctx, act, col, t);
+    const screen = !act ? "off" : seated && act.mode === "seated" ? screenFor(act.status, act.tool, act.sleeping) : act.status === "waiting" ? "alert" : "dim";
+    drawDesk(ctx, sx + 4, sy + 46, ag ? screen : "off", col, t);
+    if (ag) label(ctx, base(ag.cwd) || ag.session_id.slice(0, 6), sx + 32, sy + 66);
   }
-  ctx.globalAlpha = ended ? 0.5 : 1;
-  ctx.fillStyle = "#cfd3dc"; ctx.font = "10px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const name = base(a.cwd) || a.session_id.slice(0, 6);
-  ctx.fillText(name.length > 11 ? name.slice(0, 10) + "…" : name, x + 32, y + 66);
-  if (a.status === "working" && a.tool) { ctx.fillStyle = shade(color, 1.2); ctx.fillText(a.tool.slice(0, 11), x + 32, y + 1 + SPRITE_H * 0); }
-  ctx.globalAlpha = 1;
+
+  // 2) lounge: mobiliario, y quien está en el sillón queda entre el respaldo y el frente
+  const f = g.furniture;
+  const coffeeBusy = actors.some((a) => a.mode === "poi" && a.poi !== null && g.pois[a.poi]?.kind === "coffee");
+  drawSofaBack(ctx, f.sofaBack); drawCoffee(ctx, f.coffee, coffeeBusy, t); drawWater(ctx, f.water, t); drawCabinet(ctx, f.cabinet); drawPlant(ctx, f.plant, t);
+  for (const a of actors) if (a.at === "poi" && a.sit > 0) drawBodyAt(ctx, a, col, "idle", t);
+  drawSofaFront(ctx, f.sofaFront);
+
+  // 3) los que caminan o están de pie, de atrás hacia adelante
+  const standing = actors.filter((a) => !(a.at && a.sit > 0));
+  const pet = sim.pets.get(r.account.id);
+  type Drawable = { y: number; draw: () => void };
+  const list: Drawable[] = standing.map((a) => ({ y: a.y, draw: () => drawBodyAt(ctx, a, col, "idle", t) }));
+  if (pet) list.push({ y: pet.y, draw: () => drawCat(ctx, pet.x, pet.y, pet.face, pet.path.length > 0, pet.walk) });
+  list.sort((p, q) => p.y - q.y).forEach((d) => d.draw());
+
+  // 4) efectos y burbujas, siempre por encima
+  for (const a of actors) effects(ctx, a, t, now);
+
+  const dark = nightAlpha(hour) + (actors.length === 0 ? 0.16 : 0);             // sala vacía: luces bajas
+  if (dark > 0) { ctx.fillStyle = `rgba(8,12,38,${Math.min(0.62, dark)})`; ctx.fillRect(0, 0, w, h); }
+}
+
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
+  ctx.fillStyle = "#cfd3dc"; ctx.font = `10px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.fillText(text.length > 11 ? text.slice(0, 10) + "…" : text, x, y);
+}
+
+const topOf = (a: Actor) => a.y - BODY_H + a.sit * a.sitDepth;
+
+function drawSeated(ctx: CanvasRenderingContext2D, a: Actor, col: string, t: number) {
+  const settled = a.mode === "seated";
+  const torso = settled ? poseFor(a.status, a.tool, a.sleeping, t) : "idle";
+  drawBody(ctx, a.x, topOf(a), { torso, shirt: col, id: a.id, face: 1, showLegs: a.sit < 0.45 });
+}
+
+function drawBodyAt(ctx: CanvasRenderingContext2D, a: Actor, col: string, torso: "idle", t: number) {
+  const moving = a.mode === "walk" || a.mode === "entering" || a.mode === "exiting";
+  const legs = moving ? (Math.floor(a.walk) % 2 ? "walkA" : "walkB") : "stand";
+  const bob = moving ? Math.round(Math.abs(Math.sin(a.walk * Math.PI)) * 1) : 0;
+  drawBody(ctx, a.x, topOf(a) - bob, { torso, legs, shirt: col, id: a.id, face: a.face, showLegs: a.sit < 0.45 });
+  if (a.mode === "poi" && a.sit === 0 && a.poi !== null) {                           // taza en la mano
+    ctx.fillStyle = "#f2efe6"; ctx.fillRect(a.x + a.face * 16 - 2, a.y - 26 + Math.round(Math.sin(t / 500)), 5, 5);
+  }
+}
+
+function effects(ctx: CanvasRenderingContext2D, a: Actor, t: number, now: number) {
+  const hx = a.x, hy = topOf(a);
+  if (a.mode === "entering" || a.mode === "exiting") return;
+  if (a.status === "waiting") {
+    const u = urgency(now - a.statusSince), sc = 1 + u * 0.7;
+    const hop = Math.round(Math.abs(Math.sin(t / (300 - u * 150))) * (3 + u * 4));
+    const flash = Math.floor(t / (420 - u * 250)) % 2;
+    drawBubble(ctx, hx - 9 * sc, hy - 22 * sc - hop, "!", u > 0.6 ? (flash ? "#ff5a4a" : "#ffd23f") : flash ? "#ffd23f" : "#ff8f3f", sc);
+  } else if (isThinking(a.status, a.tool) && a.mode === "seated") {
+    drawBubble(ctx, hx - 9, hy - 22, ".".repeat(1 + Math.floor(t / 350) % 3), "#e9ecf5");
+  } else if (now < a.doneUntil) {
+    drawBubble(ctx, hx - 9, hy - 22, "✓", "#7bd88f");
+    if (a.confetti) drawConfetti(ctx, hx, hy, now - (a.doneUntil - 2600));
+  }
+  if (a.sleeping) drawZ(ctx, hx, hy, t);
+  if (a.status === "working" && a.tool && a.mode === "seated") {
+    ctx.fillStyle = shade("#9fe3b0", 1); ctx.font = `10px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText(a.tool.slice(0, 11), hx, hy - 3);
+  }
 }
 
 function emptyMessage(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.fillStyle = "#6b7080"; ctx.font = "14px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#6b7080"; ctx.font = `14px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText("Esperando al servidor…", w / 2, h / 2);
 }

@@ -1,0 +1,94 @@
+// Mobiliario, ventana/reloj, mascota y efectos. Todo en coordenadas locales de la sala.
+import { shade } from "./art";
+import type { Rect } from "./geom";
+
+export function drawWall(ctx: CanvasRenderingContext2D, w: number, color: string, sky: string, windows: Rect[], clock: string, cx: number, cy: number) {
+  ctx.fillStyle = shade(color, 0.55); ctx.fillRect(0, 0, w, 32);
+  ctx.fillStyle = color; ctx.fillRect(0, 29, w, 3);
+  for (const r of windows) {
+    ctx.fillStyle = "#e8e4d8"; ctx.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+    ctx.fillStyle = sky; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = "#e8e4d8"; ctx.fillRect(r.x + r.w / 2 - 1, r.y, 2, r.h); ctx.fillRect(r.x, r.y + r.h / 2 - 1, r.w, 2);
+  }
+  ctx.fillStyle = "#e8e4d8"; ctx.fillRect(cx - 17, cy - 7, 34, 14);
+  ctx.fillStyle = "#111"; ctx.font = "bold 10px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock, cx, cy + 1);
+}
+
+export function drawFloor(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
+  for (let ty = 2; ty < h / 16; ty++) for (let tx = 0; tx < w / 16; tx++) {
+    ctx.fillStyle = shade(color, (tx + ty) % 2 ? 0.22 : 0.26); ctx.fillRect(tx * 16, ty * 16, 16, 16);
+  }
+}
+
+export function drawCoffee(ctx: CanvasRenderingContext2D, r: Rect, busy: boolean, t: number) {
+  ctx.fillStyle = "#3b3f4a"; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = "#2a2d36"; ctx.fillRect(r.x + 2, r.y + 3, r.w - 4, 8);
+  ctx.fillStyle = busy ? "#ff5a4a" : "#6fe08a"; ctx.fillRect(r.x + 3, r.y + 14, 3, 3);
+  ctx.fillStyle = "#d8dbe3"; ctx.fillRect(r.x + 5, r.y + 19, 6, 5);
+  if (busy) for (let i = 0; i < 3; i++) {                           // vapor
+    const p = ((t / 900) + i / 3) % 1;
+    ctx.globalAlpha = 0.5 * (1 - p); ctx.fillStyle = "#fff"; ctx.fillRect(r.x + 6 + Math.sin(p * 9 + i) * 2, r.y - 4 - p * 14, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+}
+export function drawWater(ctx: CanvasRenderingContext2D, r: Rect, t: number) {
+  ctx.fillStyle = "#cfd6e0"; ctx.fillRect(r.x, r.y + 10, r.w, r.h - 10);
+  ctx.fillStyle = "#7ec8f2"; ctx.fillRect(r.x + 2, r.y, r.w - 4, 11);
+  ctx.fillStyle = "#b8e4fa"; ctx.fillRect(r.x + 4, r.y + 2 + Math.round(Math.sin(t / 700)), 3, 2);
+  ctx.fillStyle = "#47536a"; ctx.fillRect(r.x + 5, r.y + 16, 6, 2);
+}
+export function drawCabinet(ctx: CanvasRenderingContext2D, r: Rect) {
+  ctx.fillStyle = "#7d8696"; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = "#5d6574"; for (let i = 0; i < 3; i++) ctx.fillRect(r.x + 2, r.y + 2 + i * 9, r.w - 4, 7);
+  ctx.fillStyle = "#cfd3dc"; for (let i = 0; i < 3; i++) ctx.fillRect(r.x + r.w / 2 - 3, r.y + 5 + i * 9, 6, 2);
+}
+export function drawPlant(ctx: CanvasRenderingContext2D, r: Rect, t: number) {
+  ctx.fillStyle = "#8a5a3a"; ctx.fillRect(r.x + 4, r.y + 14, 10, 10);
+  const sw = Math.sin(t / 900) * 1.5;                                 // se mece apenas
+  ctx.fillStyle = "#3f9a55";
+  for (const [dx, dy, w] of [[2, 4, 6], [9, 2, 6], [5, -2, 7], [-1, 8, 5], [12, 7, 5]] as const) ctx.fillRect(r.x + dx + sw * (1 - dy / 10), r.y + dy, w, 6);
+}
+export function drawSofaBack(ctx: CanvasRenderingContext2D, r: Rect) {
+  ctx.fillStyle = "#6a4f8a"; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.fillStyle = "#7d60a0"; ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, 6);
+}
+export function drawSofaFront(ctx: CanvasRenderingContext2D, r: Rect) {
+  ctx.fillStyle = "#7d60a0"; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = "#5c4478"; ctx.fillRect(r.x, r.y, 6, r.h); ctx.fillRect(r.x + r.w - 6, r.y, 6, r.h); ctx.fillRect(r.x + 6, r.y + r.h - 3, r.w - 12, 3);
+  ctx.fillStyle = "#8d70b0"; ctx.fillRect(r.x + 8, r.y + 1, r.w / 2 - 9, 7); ctx.fillRect(r.x + r.w / 2 + 1, r.y + 1, r.w / 2 - 9, 7);
+}
+
+/** Gato: 2 frames al caminar; acurrucado si está quieto. */
+export function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, face: 1 | -1, walking: boolean, phase: number) {
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (face === -1) ctx.scale(-1, 1);
+  ctx.fillStyle = "#d9893f";
+  if (!walking) {
+    ctx.fillRect(-7, -6, 14, 6); ctx.fillRect(3, -9, 6, 5); ctx.fillRect(3, -11, 2, 2); ctx.fillRect(7, -11, 2, 2);
+    ctx.fillStyle = "#b86d2c"; ctx.fillRect(-8, -3, 4, 3);
+  } else {
+    const f = Math.floor(phase) % 2;
+    ctx.fillRect(-8, -9, 14, 6); ctx.fillRect(4, -12, 6, 5); ctx.fillRect(4, -14, 2, 2); ctx.fillRect(8, -14, 2, 2);
+    ctx.fillRect(-12, -10 - f, 5, 2);
+    ctx.fillStyle = "#b86d2c"; ctx.fillRect(-7, -3, 3, 3 + f); ctx.fillRect(2, -3, 3, 3 + (1 - f));
+  }
+  ctx.restore();
+}
+
+export function drawZ(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  ctx.fillStyle = "#cfd8ff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let i = 0; i < 3; i++) {
+    const p = ((t / 1600) + i / 3) % 1;
+    ctx.globalAlpha = 1 - p; ctx.font = `bold ${8 + i * 3}px ui-monospace,Menlo,monospace`; ctx.fillText("z", x + 8 + p * 14 + i * 3, y - p * 22);
+  }
+  ctx.globalAlpha = 1;
+}
+
+const CONF = ["#ff6b6b", "#ffd23f", "#4fd1ff", "#7bd88f", "#c78bf2", "#ff9f43"];
+export function drawConfetti(ctx: CanvasRenderingContext2D, x: number, y: number, ageMs: number) {
+  const p = Math.min(1, ageMs / 2600);
+  for (let i = 0; i < 18; i++) {
+    const a = (i * 2.399) % 6.283, v = 14 + (i % 5) * 7;
+    ctx.globalAlpha = 1 - p * p; ctx.fillStyle = CONF[i % CONF.length]!;
+    ctx.fillRect(x + Math.cos(a) * v * p * 1.6, y - 10 + Math.sin(a) * v * p * 0.6 + 40 * p * p, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+}

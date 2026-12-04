@@ -4,9 +4,9 @@ Oficina pixel-art de escritorio que muestra tus sesiones de Claude Code como per
 **multi-cuenta desde el diseño**: cada cuenta (`CLAUDE_CONFIG_DIR`) es una colmena con su color.
 Inspirada en [pixel-agents](https://github.com/pixel-agents-hq/pixel-agents), que asume una sola cuenta.
 
-> Nombre provisorio. Estado: **Fases 1, 2 y 3a hechas** (núcleo + oficina web). Falta probar hooks reales (2b), el shell de escritorio y el pack de arte.
+> Nombre provisorio. Estado: **Fases 1, 2, 3a y 3d hechas** (núcleo + oficina web viva). Falta probar hooks reales (2b), el shell de escritorio y el pack de arte.
 
-![Oficina](docs/img/oficina-fase3.png)
+![Oficina viva](docs/img/oficina-viva.png)
 
 Si retomás el trabajo con una sesión nueva, leé en este orden:
 1. `docs/HANDOFF.md`, y `docs/PHASE-2B-GUIDE.md` para la prueba real pendiente (qué está hecho, qué sigue, cómo probar)

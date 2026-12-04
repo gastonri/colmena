@@ -1,6 +1,7 @@
 import type { Account, Agent, ServerMsg } from "./types";
 
-export const ENDED_LINGER_MS = 6000;
+/** Cuánto se conserva un agente terminado: alcanza para que se levante y salga por la puerta. */
+export const ENDED_LINGER_MS = 20000;
 
 export class State {
   accounts: Account[] = [];
@@ -14,7 +15,11 @@ export class State {
     if (m.type === "snapshot") {
       this.accounts = m.accounts;
       this.agents.clear();
-      for (const a of m.agents) this.put(a, now);
+      for (const a of m.agents) {
+        this.put(a, now);
+        // Ya terminados al conectar: no tienen nada que animar, no ocupan puesto.
+        if (a.status === "ended") this.endedAt.set(a.session_id, now - ENDED_LINGER_MS);
+      }
     } else this.put(m.agent, now);
     this.version++;
   }

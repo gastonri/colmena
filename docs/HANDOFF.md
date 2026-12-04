@@ -1,6 +1,6 @@
 # Handoff (leer primero si retomás)
 
-**Última actualización:** Fase 3a hecha (oficina web). Repo remoto: https://github.com/gastonri/colmena (rama `main`).
+**Última actualización:** Fase 3d hecha (oficina viva, arte procedural sobre la oficina web de la 3a). Repo remoto: https://github.com/gastonri/colmena (rama `main`).
 
 ## Dónde vive el trabajo
 En `gastonri/colmena` (GitHub). La sesión de la nube lo tiene en `/home/user/colmena`; si se recicla, clonar el remoto.
@@ -13,6 +13,7 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
 ## Estado
 - Hecho y probado (14 tests + prueba punta a punta con 3 cuentas falsas): cuentas, eventos, store,
   servidor HTTP/WS con token y Origin, hook, instalador/desinstalador, watcher de transcripts.
+- Hecho en la Fase 3d: `ui/src/{nav,geom,sim,activity,ambient,draw}.ts`. 28 tests (vitest). Verificado con capturas (`docs/img/oficina-viva.png`), con 21 agentes y sin errores de consola. Para ver descansos rápido en una prueba: en la consola del navegador, `for (const a of __sim.actors.values()) a.breakAfter = 0`.
 - Hecho en la Fase 3a: UI web en `ui/` (canvas, sala por cuenta, panel, reconexión), 7 tests (vitest) y verificada con capturas de Chromium contra el servidor real. Ver `docs/img/oficina-fase3.png`.
 - No existe el shell de Tauri ni el empaquetado (WebKit no está en el contenedor). El arte es procedural y provisorio.
 - **No probado:** hooks contra Claude Code real; macOS; Windows; `vaastvault-notes` nunca leído.
