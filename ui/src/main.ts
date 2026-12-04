@@ -1,5 +1,8 @@
 import { render } from "./render";
 import { Sim } from "./sim";
+import { Notifier, type Notice } from "./notify";
+import { murmurLevel, Sound } from "./sound";
+import { loadSettings, saveSettings } from "./settings";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
 
@@ -7,6 +10,12 @@ const st = new State();
 const sim = new Sim();
 const hourParam = new URLSearchParams(location.search).get("hour");   // ?hour=22 fuerza la hora (pruebas)
 let last = 0;
+const notifier = new Notifier();
+const sound = new Sound();
+const store = (() => { try { return window.localStorage; } catch { return null; } })();
+const cfg = loadSettings(store);
+const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+const note = document.getElementById("cfg-note")!;
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 const list = document.getElementById("list")!;
@@ -39,11 +48,49 @@ function panel() {
   }));
 }
 
+function applySettings() {
+  $("cfg-sound").checked = cfg.sound; $("cfg-desktop").checked = cfg.desktop; $("cfg-ambient").checked = cfg.ambient;
+  if ((cfg.sound || cfg.ambient) && !sound.ready) note.textContent = "Hacé clic en la página para activar el audio.";
+}
+function toggle(key: "sound" | "desktop" | "ambient", on: boolean) {
+  cfg[key] = on; note.textContent = "";
+  if (on && (key === "sound" || key === "ambient") && !sound.enable()) { cfg[key] = false; note.textContent = "Este navegador no permite audio."; }
+  if (on && key === "desktop") {
+    if (typeof Notification === "undefined") { cfg.desktop = false; note.textContent = "Este navegador no soporta notificaciones."; }
+    else void Notification.requestPermission().then((p) => { if (p !== "granted") { cfg.desktop = false; note.textContent = "Permiso de notificaciones denegado."; } saveSettings(store, cfg); applySettings(); });
+  }
+  saveSettings(store, cfg); applySettings();
+}
+for (const k of ["sound", "desktop", "ambient"] as const) $("cfg-" + k).addEventListener("change", (e) => toggle(k, (e.target as HTMLInputElement).checked));
+// El audio solo puede arrancar tras un gesto: el primer clic reactiva lo que quedó guardado.
+window.addEventListener("pointerdown", () => { if ((cfg.sound || cfg.ambient) && !sound.ready) { sound.enable(); applySettings(); } }, { once: true });
+applySettings();
+
+function handle(notices: Notice[]) {
+  for (const n of notices) {
+    if (cfg.sound && sound.ready) sound.chime(n.kind);
+    if (cfg.desktop && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden)
+      new Notification(n.text, { tag: n.session_id, silent: true });         // el sonido lo manejamos nosotros
+  }
+  const w = notifier.waitingCount();
+  document.title = w > 0 ? `(${w}) Colmena` : "Colmena";
+}
+setInterval(() => handle(notifier.tick(Date.now())), 5000);
+setInterval(() => {                                                          // teclas sueltas: más agentes trabajando, más clics
+  const working = [...st.agents.values()].filter((a) => a.status === "working").length;
+  if (cfg.ambient && sound.ready) { sound.setMurmur(murmurLevel(working)); if (Math.random() < Math.min(0.9, working * 0.25)) sound.click(); }
+  else if (sound.ready) sound.setMurmur(0);
+}, 250);
+
 function connect(delay = 500) {
   const token = new URLSearchParams(location.search).get("token") ?? "";
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?token=${encodeURIComponent(token)}`);
   ws.onopen = () => { conn.textContent = "● conectado"; conn.style.color = "#7bd88f"; delay = 500; };
-  ws.onmessage = (e) => { st.apply(JSON.parse(e.data) as ServerMsg); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data) as ServerMsg, now = Date.now();
+    st.apply(m, now);
+    handle((m.type === "snapshot" ? m.agents : [m.agent]).flatMap((a) => notifier.observe(a, now)));
+  };
   ws.onclose = () => {
     conn.textContent = "● sin conexión, reintentando"; conn.style.color = "#f27b8a";
     setTimeout(() => connect(Math.min(delay * 2, 8000)), delay);

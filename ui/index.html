@@ -10,10 +10,17 @@
   .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
   .ag{padding:3px 0 3px 15px;display:flex;justify-content:space-between;gap:8px;opacity:.95}
   .ag small{opacity:.6}
+  #cfg{margin-top:18px;padding-top:10px;border-top:1px solid #262a35;font-size:12px}
+  #cfg label{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
+  #cfg small{opacity:.55;display:block;margin:2px 0 0 22px}
   #conn{position:absolute;right:10px;top:8px;font-size:12px}
   #stage{flex:1;position:relative;min-width:0}
   canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 </style></head>
-<body><div id="app"><div id="side"><h1>COLMENA</h1><div id="list"></div></div>
+<body><div id="app"><div id="side"><h1>COLMENA</h1><div id="list"></div>
+<div id="cfg"><label><input type="checkbox" id="cfg-sound"> Sonido de avisos</label>
+<label><input type="checkbox" id="cfg-desktop"> Notificaciones del sistema</label>
+<label><input type="checkbox" id="cfg-ambient"> Ambiente (teclas y murmullo)</label>
+<small id="cfg-note"></small></div></div>
 <div id="stage"><canvas id="c"></canvas><div id="conn">conectando…</div></div></div>
 <script type="module" src="/src/main.ts"></script></body></html>
