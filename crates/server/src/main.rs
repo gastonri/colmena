@@ -1,14 +1,82 @@
-use colmena_core::{account::load_accounts, paths};
-use colmena_server::{router, App};
-use std::sync::Arc;
+use colmena_core::{account::{load_accounts, Account}, installer, paths};
+use colmena_server::{router, scan_transcripts, App};
+use std::{io::Write, path::PathBuf, sync::Arc, time::Duration};
+
+const USAGE: &str = "uso: colmena-server [serve | status | install-hooks | uninstall-hooks] [--account ID] [--yes] [--dry-run]";
+
+fn hook_binary() -> PathBuf {
+    let exe = if cfg!(windows) { "colmena-hook.exe" } else { "colmena-hook" };
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(exe))).unwrap_or_else(|| exe.into())
+}
+
+fn selected<'a>(all: &'a [Account], args: &[String]) -> Vec<&'a Account> {
+    match args.iter().position(|a| a == "--account").and_then(|i| args.get(i + 1)) {
+        Some(id) => all.iter().filter(|a| &a.id == id).collect(),
+        None => all.iter().collect(),
+    }
+}
+
+fn confirm(args: &[String], what: &str) -> bool {
+    if args.iter().any(|a| a == "--yes") { return true; }
+    print!("{what}\n¿Continuar? [s/N] ");
+    std::io::stdout().flush().ok();
+    let mut l = String::new();
+    std::io::stdin().read_line(&mut l).ok();
+    matches!(l.trim().to_lowercase().as_str(), "s" | "si" | "sí" | "y" | "yes")
+}
+
+fn manage(cmd: &str, args: &[String], accounts: &[Account]) -> i32 {
+    let targets = selected(accounts, args);
+    if targets.is_empty() { eprintln!("ninguna cuenta coincide"); return 1; }
+    let install = cmd == "install-hooks";
+    let hook = hook_binary();
+    let hook_cmd = format!("\"{}\"", hook.display());
+    if install && !hook.exists() { eprintln!("no encuentro {} (compilá todo el workspace)", hook.display()); return 1; }
+
+    let mut plan = String::new();
+    for a in &targets {
+        let s = a.config_dir.join("settings.json");
+        plan += &format!("  [{}] {}  ({})\n", a.id, s.display(), if installer::is_installed(&s) { "ya instalado" } else { "sin hooks nuestros" });
+    }
+    let verb = if install { "AGREGAR hooks de Colmena (se reenvían eventos a localhost; backup en settings.json.colmena.backup) en" } else { "QUITAR los hooks de Colmena de" };
+    println!("Se va a {verb}:\n{plan}");
+    if args.iter().any(|a| a == "--dry-run") { return 0; }
+    if !confirm(args, "") { println!("cancelado, no se tocó nada"); return 0; }
+
+    let mut code = 0;
+    for a in targets {
+        let s = a.config_dir.join("settings.json");
+        let r = if install { installer::install(&s, &hook_cmd) } else { installer::uninstall(&s) };
+        match r {
+            Ok(installer::Outcome::Changed { backup }) => println!("[{}] listo{}", a.id, backup.map(|b| format!(" (backup: {})", b.display())).unwrap_or_default()),
+            Ok(installer::Outcome::Unchanged) => println!("[{}] sin cambios", a.id),
+            Err(e) => { eprintln!("[{}] ERROR: {e}", a.id); code = 1; }
+        }
+    }
+    code
+}
 
 #[tokio::main]
 async fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cmd = args.first().map(String::as_str).filter(|c| !c.starts_with("--")).unwrap_or("serve");
     let home = paths::home_dir().expect("no HOME");
     let accounts = load_accounts(&paths::accounts_file(), &home);
-    for a in &accounts {
-        println!("cuenta {:<10} {}", a.id, a.config_dir.display());
+
+    match cmd {
+        "install-hooks" | "uninstall-hooks" => std::process::exit(manage(cmd, &args, &accounts)),
+        "status" => {
+            for a in &accounts {
+                let installed = installer::is_installed(&a.config_dir.join("settings.json"));
+                println!("{:<10} hooks:{:<3} {}", a.id, if installed { "sí" } else { "no" }, a.config_dir.display());
+            }
+            return;
+        }
+        "serve" => {}
+        _ => { eprintln!("{USAGE}"); std::process::exit(2); }
     }
+
+    for a in &accounts { println!("cuenta {:<10} {}", a.id, a.config_dir.display()); }
     let token = uuid::Uuid::new_v4().simple().to_string();
     let port = std::env::var("COLMENA_PORT").unwrap_or_else(|_| "0".into());
     // Solo loopback: lanzar agentes (fase 5) es ejecución de comandos.
@@ -24,6 +92,15 @@ async fn main() {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
     }
     println!("colmena escuchando en 127.0.0.1:{port}");
-    let app = Arc::new(App { token, home, accounts, store: Default::default() });
+
+    let app = App::new(token, home, accounts);
+    let scan_app = Arc::clone(&app);
+    tokio::spawn(async move {
+        loop {
+            let a = Arc::clone(&scan_app);
+            let _ = tokio::task::spawn_blocking(move || scan_transcripts(&a)).await;
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+        }
+    });
     axum::serve(listener, router(app)).await.unwrap();
 }

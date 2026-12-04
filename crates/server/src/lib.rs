@@ -1,5 +1,8 @@
 use axum::{
-    extract::State,
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        Query, State,
+    },
     http::{header, HeaderMap, StatusCode},
     routing::{get, post},
     Json, Router,
@@ -12,13 +15,26 @@ use colmena_core::{
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
+    time::{Duration, SystemTime},
 };
+use tokio::sync::broadcast;
 
 pub struct App {
     pub token: String,
     pub home: PathBuf,
     pub accounts: Vec<Account>,
     pub store: Mutex<Store>,
+    tx: broadcast::Sender<String>,
+}
+
+impl App {
+    pub fn new(token: String, home: PathBuf, accounts: Vec<Account>) -> Shared {
+        Arc::new(App { token, home, accounts, store: Default::default(), tx: broadcast::channel(256).0 })
+    }
+    fn publish(&self, a: &Agent) {
+        // Sin suscriptores `send` devuelve Err: es normal, se ignora.
+        let _ = self.tx.send(serde_json::json!({"type": "agent", "agent": a}).to_string());
+    }
 }
 
 type Shared = Arc<App>;
@@ -41,8 +57,71 @@ async fn hook(State(app): State<Shared>, h: HeaderMap, Json(req): Json<HookReque
         .as_deref()
         .and_then(|t| account_for_transcript(&app.accounts, Path::new(t)));
     let account_id = by_dir.or(by_transcript).map(|a| a.id.clone());
-    app.store.lock().unwrap().apply(Envelope { account_id, payload: req.payload });
+    let agent = app.store.lock().unwrap().apply(Envelope { account_id, payload: req.payload });
+    app.publish(&agent);
     StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Deserialize)]
+struct WsQuery { token: Option<String> }
+
+/// Una página web cualquiera puede abrir ws://localhost: además del token exigimos que el
+/// Origin, si viene, sea loopback o el de la app de escritorio.
+fn origin_ok(h: &HeaderMap) -> bool {
+    let Some(o) = h.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else { return true };
+    ["http://127.0.0.1", "http://localhost", "tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"]
+        .iter()
+        .any(|ok| o == *ok || o.strip_prefix(ok).is_some_and(|r| r.starts_with(':')))
+}
+
+async fn ws(State(app): State<Shared>, h: HeaderMap, Query(q): Query<WsQuery>, up: WebSocketUpgrade) -> Result<axum::response::Response, StatusCode> {
+    if q.token.as_deref() != Some(app.token.as_str()) || !origin_ok(&h) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    Ok(up.on_upgrade(move |sock| ws_session(app, sock)))
+}
+
+async fn ws_session(app: Shared, mut sock: WebSocket) {
+    // Suscribirse ANTES del snapshot: así no se pierde ningún evento entre ambos.
+    let mut rx = app.tx.subscribe();
+    let snap = {
+        let agents = app.store.lock().unwrap().agents();
+        serde_json::json!({"type": "snapshot", "accounts": app.accounts, "agents": agents}).to_string()
+    };
+    if sock.send(Message::Text(snap.into())).await.is_err() { return; }
+    loop {
+        match rx.recv().await {
+            Ok(m) => if sock.send(Message::Text(m.into())).await.is_err() { return },
+            // Cliente lento: se perdieron mensajes, se le reenvía el estado completo.
+            Err(broadcast::error::RecvError::Lagged(_)) => {
+                let agents = app.store.lock().unwrap().agents();
+                let m = serde_json::json!({"type": "snapshot", "accounts": app.accounts, "agents": agents}).to_string();
+                if sock.send(Message::Text(m.into())).await.is_err() { return; }
+            }
+            Err(_) => return,
+        }
+    }
+}
+
+/// Respaldo sin hooks: mira los transcripts recientes de cada cuenta. Bloquea (I/O): llamar desde un hilo.
+pub fn scan_transcripts(app: &App) {
+    const RECENT: u64 = 600; // solo sesiones tocadas en los últimos 10 min
+    let now = SystemTime::now();
+    for acc in &app.accounts {
+        let Ok(projects) = std::fs::read_dir(acc.projects_dir()) else { continue };
+        for proj in projects.flatten().filter(|e| e.path().is_dir()) {
+            let Ok(files) = std::fs::read_dir(proj.path()) else { continue };
+            for f in files.flatten() {
+                let p = f.path();
+                if p.extension().and_then(|e| e.to_str()) != Some("jsonl") { continue; }
+                let (Some(sid), Ok(meta)) = (p.file_stem().and_then(|s| s.to_str()), f.metadata()) else { continue };
+                let age = meta.modified().ok().and_then(|m| now.duration_since(m).ok()).unwrap_or(Duration::ZERO).as_secs();
+                if age > RECENT { continue; }
+                let changed = app.store.lock().unwrap().observe_transcript(sid, &acc.id, age);
+                if let Some(a) = changed { app.publish(&a); }
+            }
+        }
+    }
 }
 
 async fn agents(State(app): State<Shared>, h: HeaderMap) -> Result<Json<Vec<Agent>>, StatusCode> {
@@ -65,6 +144,7 @@ pub fn router(app: Shared) -> Router {
         .route("/api/hook", post(hook))
         .route("/api/agents", get(agents))
         .route("/api/accounts", get(accounts))
+        .route("/ws", get(ws))
         .with_state(app)
 }
 
@@ -81,7 +161,7 @@ mod tests {
             std::fs::create_dir(d.path().join(n)).unwrap();
         }
         let accounts = colmena_core::account::discover(d.path());
-        let app = Arc::new(App { token: "t".into(), home: d.path().into(), accounts, store: Default::default() });
+        let app = App::new("t".into(), d.path().into(), accounts);
         (d, app)
     }
 
@@ -111,5 +191,23 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(v[0]["account_id"], "trabajo");
         assert_eq!(v[0]["status"], "working");
+    }
+
+    #[test]
+    fn origin_rules() {
+        let h = |o: &str| { let mut m = HeaderMap::new(); m.insert(header::ORIGIN, o.parse().unwrap()); m };
+        assert!(origin_ok(&HeaderMap::new()) && origin_ok(&h("http://localhost:5173")) && origin_ok(&h("tauri://localhost")));
+        assert!(!origin_ok(&h("https://evil.com")) && !origin_ok(&h("http://localhost.evil.com")));
+    }
+
+    #[test]
+    fn transcript_scan_adopts_per_account() {
+        let (d, a) = app();
+        let dir = d.path().join(".claude-personal/projects/-p");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("sess1.jsonl"), "{}").unwrap();
+        scan_transcripts(&a);
+        let v = a.store.lock().unwrap().agents();
+        assert_eq!((v[0].session_id.as_str(), v[0].account_id.as_deref()), ("sess1", Some("personal")));
     }
 }

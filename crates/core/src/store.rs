@@ -3,8 +3,13 @@ use crate::event::{Envelope, Status};
 use serde::Serialize;
 use std::collections::HashMap;
 
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Source { Hook, Transcript }
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Agent {
+    pub source: Source,
     pub session_id: String,
     pub account_id: Option<String>,
     pub cwd: Option<String>,
@@ -22,6 +27,7 @@ impl Store {
     pub fn apply(&mut self, env: Envelope) -> Agent {
         let p = env.payload;
         let a = self.agents.entry(p.session_id.clone()).or_insert_with(|| Agent {
+            source: Source::Hook,
             session_id: p.session_id.clone(),
             account_id: env.account_id.clone(),
             cwd: None,
@@ -29,6 +35,7 @@ impl Store {
             tool: None,
             last_event: String::new(),
         });
+        a.source = Source::Hook; // un hook siempre gana sobre lo adivinado por transcript
         if env.account_id.is_some() {
             a.account_id = env.account_id;
         }
@@ -47,6 +54,23 @@ impl Store {
         }
         a.last_event = p.hook_event_name;
         a.clone()
+    }
+
+    /// Respaldo sin hooks: un transcript tocado hace `age_secs` segundos.
+    /// Solo crea/actualiza agentes que NO vienen de hooks. Devuelve el agente si cambió.
+    pub fn observe_transcript(&mut self, session_id: &str, account_id: &str, age_secs: u64) -> Option<Agent> {
+        let status = if age_secs <= 3 { Status::Working } else { Status::Idle };
+        match self.agents.get_mut(session_id) {
+            Some(a) if a.source == Source::Hook => None,
+            Some(a) if a.status == status => None,
+            Some(a) => { a.status = status; Some(a.clone()) }
+            None => {
+                let a = Agent { source: Source::Transcript, session_id: session_id.into(), account_id: Some(account_id.into()),
+                    cwd: None, status, tool: None, last_event: "transcript".into() };
+                self.agents.insert(session_id.into(), a.clone());
+                Some(a)
+            }
+        }
     }
 
     pub fn agents(&self) -> Vec<Agent> {
@@ -84,5 +108,16 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert_eq!(all[1].account_id.as_deref(), Some("cliente"));
         assert_eq!(all[1].status, Status::Idle);
+    }
+
+    #[test]
+    fn transcript_adopts_but_hooks_win() {
+        let mut s = Store::default();
+        assert_eq!(s.observe_transcript("x", "personal", 1).unwrap().status, Status::Working);
+        assert!(s.observe_transcript("x", "personal", 2).is_none()); // sin cambio, sin ruido
+        assert_eq!(s.observe_transcript("x", "personal", 30).unwrap().status, Status::Idle);
+        s.apply(ev("x", "personal", "PreToolUse", Some("Bash")));
+        assert_eq!(s.agents()[0].source, Source::Hook);
+        assert!(s.observe_transcript("x", "personal", 30).is_none()); // ya no lo pisa
     }
 }
