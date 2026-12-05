@@ -100,4 +100,17 @@ describe("Sim", () => {
     expect(sim.actors.get("a")!.sleeping).toBe(false);
     expect(sim.actors.get("a")!.mode).toBe("seated");
   });
+
+  it("buscando (Grep) va al archivero una vez y vuelve a su escritorio", () => {
+    const sim = new Sim(seq(0.5)), agents = [ag("a", "personal", "working", "Edit")];
+    let t = run(sim, agents, 0, 12);
+    agents[0] = ag("a", "personal", "working", "Grep");
+    let atCabinet = false;
+    t = run(sim, agents, t, 30, () => { const a = sim.actors.get("a")!; if (a.errand && a.mode === "poi") atCabinet = true; });
+    expect(atCabinet).toBe(true);
+    agents[0] = ag("a", "personal", "working", "Edit");
+    run(sim, agents, t, 20);
+    const a = sim.actors.get("a")!;
+    expect([a.mode, a.at, a.errand]).toEqual(["seated", "desk", false]);
+  });
 });

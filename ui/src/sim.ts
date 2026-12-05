@@ -18,6 +18,7 @@ export interface Actor {
   sit: number; sitDepth: number; at: "desk" | "poi" | null; poi: number | null; poiUntil: number;
   status: Status; tool: string | null; statusSince: number; idleSince: number; seatedSince: number; breakAfter: number;
   sleeping: boolean; workingSince: number | null; doneUntil: number; confetti: boolean; walk: number; gone: boolean;
+  errand: boolean; errandAfter: number;               // ir al archivero mientras busca (Grep/Glob)
 }
 export interface Pet { roomId: string; x: number; y: number; face: 1 | -1; path: Pt[]; restUntil: number; walk: number }
 
@@ -57,7 +58,7 @@ export class Sim {
       id: ag.session_id, roomId: room.account.id, x: g.spawn.x, y: g.spawn.y, face: 1, mode: "entering", path: [], goal: { k: "seat" },
       sit: 0, sitDepth: 28, at: null, poi: null, poiUntil: 0, status: ag.status, tool: ag.tool, statusSince: now, idleSince: now,
       seatedSince: now, breakAfter: this.between(BREAK_AFTER), sleeping: false, workingSince: ag.status === "working" ? now : null,
-      doneUntil: 0, confetti: false, walk: this.rng() * 10, gone: false,
+      doneUntil: 0, confetti: false, walk: this.rng() * 10, gone: false, errand: false, errandAfter: 0,
     };
   }
 
@@ -75,6 +76,15 @@ export class Sim {
     if (a.status === "ended") { if (a.goal?.k !== "exit" && a.mode !== "exiting") this.goTo(a, { k: "exit" }, g, room, seat); return; }
     const busy = a.status === "working" || a.status === "waiting";
     if (busy) {
+      const searching = a.status === "working" && (a.tool === "Grep" || a.tool === "Glob");
+      if (a.errand) {
+        const done = a.status !== "working" || (a.mode === "poi" && now >= a.poiUntil);
+        if (!done) return;
+        a.errand = false;
+      } else if (searching && a.mode === "seated" && a.at === "desk" && now >= a.errandAfter) {
+        const i = g.pois.findIndex((p) => p.kind === "cabinet");
+        if (i >= 0 && !this.taken.has(`${a.roomId}:${i}`)) { a.errand = true; a.errandAfter = now + 30000; this.goTo(a, { k: "poi", i }, g, room, seat); return; }
+      }
       if (a.goal?.k !== "seat") this.goTo(a, { k: "seat" }, g, room, seat);
       return;
     }
