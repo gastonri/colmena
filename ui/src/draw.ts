@@ -217,7 +217,7 @@ export function grassPattern(ctx: CanvasRenderingContext2D): CanvasPattern | str
 
 const cellHash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
 
-function tree(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+export function tree(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
   const sw = Math.round(Math.sin(t / 1400 + x) * 0.6);
   ctx.fillStyle = "rgba(10,30,20,.28)"; ctx.fillRect(x - 9, y + 12, 22, 5);                      // sombra
   ctx.fillStyle = "#6b4a2e"; ctx.fillRect(x - 1, y + 2, 4, 12);
@@ -225,12 +225,12 @@ function tree(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
   ctx.fillStyle = "#3f9a55"; ctx.fillRect(x - 6 + sw, y - 10, 10, 8); ctx.fillRect(x - 2 + sw, y - 12, 8, 4);
   ctx.fillStyle = "#58b568"; ctx.fillRect(x - 4 + sw, y - 9, 4, 3);
 }
-function bench(ctx: CanvasRenderingContext2D, x: number, y: number) {
+export function bench(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillStyle = "rgba(10,30,20,.25)"; ctx.fillRect(x, y + 9, 22, 3);
   ctx.fillStyle = "#6b4a2e"; ctx.fillRect(x + 1, y + 7, 3, 4); ctx.fillRect(x + 18, y + 7, 3, 4);
   ctx.fillStyle = "#b3814f"; ctx.fillRect(x, y + 3, 22, 4); ctx.fillStyle = "#8a5f38"; ctx.fillRect(x, y, 22, 3);
 }
-function bush(ctx: CanvasRenderingContext2D, x: number, y: number) {
+export function bush(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillStyle = "#2d7a3e"; ctx.fillRect(x, y + 3, 14, 8); ctx.fillRect(x + 2, y, 10, 11);
   ctx.fillStyle = "#58b568"; ctx.fillRect(x + 3, y + 2, 4, 3); ctx.fillStyle = "#ff9fb2"; ctx.fillRect(x + 9, y + 5, 2, 2);
 }

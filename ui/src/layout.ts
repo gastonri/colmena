@@ -5,8 +5,8 @@ import type { Account, Agent } from "./types";
 export { COLS };
 export const UNKNOWN = "__unknown";
 export const ROOMS_PER_ROW = 2;
-export const GAP = 3;
-export const EDGE = 2;          // margen a los lados de la oficina: por ahí entran y salen los personajes
+export const GAP = 6;           // calle entre edificios (la placita cabe justo)
+export const EDGE = 4;          // margen a los lados: lleva la calle exterior por donde llegan los personajes
 
 export interface Seat { x: number; y: number }          // esquina del puesto (tiles, absolutos)
 /** `shape` y `rows` identifican el plano (ver plan.ts); `w`/`h` son los de toda su silueta, en tiles. */

@@ -1,7 +1,8 @@
 import { clockFromHour, nightAlpha, skyColor } from "./ambient";
 import { isThinking, poseFor, screenFor, urgency } from "./activity";
 import { BODY_H, drawBody, drawBubble, drawDesk, shade, TILE } from "./art";
-import { drawBathDoor, drawOutline, drawPath, drawYard, grassPattern, drawCabinet, drawCat, drawCoffee, drawConfetti, drawEntrance, drawFloor, drawSofaBack, drawSofaFront, drawTable, drawWall, drawWalls, drawWhiteboard, drawWater, drawZ, drawZoneFloor } from "./draw";
+import { drawCampus } from "./campus";
+import { drawBathDoor, drawOutline, drawYard, grassPattern, drawCabinet, drawCat, drawCoffee, drawConfetti, drawEntrance, drawFloor, drawSofaBack, drawSofaFront, drawTable, drawWall, drawWalls, drawWhiteboard, drawWater, drawZ, drawZoneFloor } from "./draw";
 import { geomOf, seatLocal } from "./geom";
 import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
 import { Sim, type Actor } from "./sim";
@@ -11,7 +12,7 @@ import type { Agent } from "./types";
 import { nameOf } from "./notify";
 
 const FONT = "ui-monospace,Menlo,monospace";
-const BOTTOM_MARGIN = 40;                                          // espacio bajo la última sala: los personajes entran por ahí
+const BOTTOM_MARGIN = 64;                                          // espacio bajo la última sala: los personajes entran por ahí
 
 export function render(ctx: CanvasRenderingContext2D, st: State, sim: Sim, w: number, h: number, t: number, now: number, dt: number, hour: number) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -27,6 +28,7 @@ export function render(ctx: CanvasRenderingContext2D, st: State, sim: Sim, w: nu
   ctx.setTransform(s, 0, 0, s, ox, 12); ctx.imageSmoothingEnabled = false;                       // suelo: pasto en toda la escena
   ctx.fillStyle = grassPattern(ctx); ctx.fillRect(-ox / s - 64, -12 / s - 64, w / s + 128, h / s + 128);
   if (nightAlpha(hour) > 0) { ctx.fillStyle = `rgba(8,12,38,${Math.min(0.62, nightAlpha(hour))})`; ctx.fillRect(-ox / s - 64, -12 / s - 64, w / s + 128, h / s + 128); }
+  drawCampus(ctx, office, t);
   for (const r of office.rooms) {
     ctx.setTransform(s, 0, 0, s, ox + r.x * TILE * s, 12 + r.y * TILE * s);
     ctx.imageSmoothingEnabled = false;
@@ -42,7 +44,6 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
 
   // -1) exterior: patio en los huecos y camino de piedra desde la entrada
   drawYard(ctx, g.yard, TILE, t);
-  { const e = g.entrance, left = e.x < g.w / 2; drawPath(ctx, left ? -2 * TILE : g.w, e.y, 2 * TILE, TILE); }
   // 0) zonas: piso y fachada (pared con ventana). Fuera de la silueta no se dibuja nada.
   for (const z of g.zones) {
     const q = z.rect;
