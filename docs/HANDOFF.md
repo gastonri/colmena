@@ -25,7 +25,8 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
   - Faltó capturar el nombre exacto del tipo de permiso en el log crudo. Se trata como `waiting` por defecto, así que no depende del nombre.
   - Un permiso guardado en `.claude/settings.local.json` del proyecto ("no volver a preguntar") evita el aviso: para pruebas de permisos usar una carpeta nueva.
   - Ojo con el alias `claude` del shell del usuario (pisado): usar la ruta `~/.local/bin/claude` y una Terminal real (no `!`, que corre sin TTY).
-- **No probado:** `install-statusline` con Claude Code real; lanzar un `claude` real desde la oficina; Windows; `vaastvault-notes` nunca leído.
+- **statusLine validado** con Claude Code 2.1.337 (cuenta `colmena-test`, sin statusLine previo): llegan los límites 5h y 7d (porcentaje y reinicio) y el contexto por sesión, y se ven en el panel y bajo el escritorio. No se probó envolver un statusLine ya existente del usuario con Claude real (sí hay tests).
+- **No probado:** lanzar un `claude` real desde la oficina; Windows; `vaastvault-notes` nunca leído.
 
 ## Comandos útiles
 ```bash
@@ -47,7 +48,7 @@ Prueba manual con cuentas falsas: ver `README.md` (usar `HOME` y `COLMENA_HOME` 
 ## Pendientes que requieren al usuario
 - Nombre y dueño del repo en GitHub, conectado a la sesión.
 - Acceso a `gastonri/vaastvault-notes` o conexión a su Mac.
-- Probar en su Mac (en este orden): `install-statusline` con una cuenta de prueba (¿llegan límites y contexto?), y lanzar un `claude` real desde la oficina; descargar el pack de arte (itch.io) y confirmar licencia.
+- Probar en su Mac (en este orden): y lanzar un `claude` real desde la oficina; descargar el pack de arte (itch.io) y confirmar licencia.
 - Confirmar cómo se comporta Orca con `CLAUDE_CONFIG_DIR`.
 
 ## Reglas de trabajo acordadas

@@ -16,7 +16,7 @@ transcripts ~/.claude-*/projects ──(respaldo)──┘
 | 3c | Integrar el pack de arte externo (implementar la interfaz de `ui/src/art.ts`) y verificar su licencia | pendiente |
 | 4 | Notificaciones: política de avisos (testeada), sonido sintetizado (WebAudio, apagado por defecto), notificaciones del sistema, contador en el título | HECHA |
 | 5 | Lanzar agentes: `/api/launch` + PTY (`portable-pty`) + xterm.js; cuenta siempre explícita, el cliente nunca elige el comando; formulario con carpetas recientes; pestañas que se reconectan al recargar | HECHA (probada con un `claude` falso; falta probar con el real en la Mac) |
-| 6 | Uso: `colmena-statusline` envuelve el `statusLine` del usuario y reporta SOLO límites 5h/7d y contexto; barras en el panel y bajo cada escritorio | HECHA (formato tomado de pixel-agents; sin probar contra Claude Code real) |
+| 6 | Uso: `colmena-statusline` envuelve el `statusLine` del usuario y reporta SOLO límites 5h/7d y contexto; barras en el panel y bajo cada escritorio | HECHA y validada contra Claude Code 2.1.337 (cuenta sin statusLine previo) |
 | 6b | **CI** en macOS, Linux y Windows (`.github/workflows/ci.yml`): tests + humo del instalador con cuentas falsas | HECHO y en verde |
 | 7 | Empaquetado: release con LTO, instalar el hook en ruta estable, build macOS/Linux/Windows | pendiente |
 
