@@ -111,7 +111,9 @@ async fn main() {
         println!("(sin UI: compilá `ui/` con `npm run build` o fijá COLMENA_UI_DIR)");
     }
 
-    let app = App::new(token, home, accounts);
+    let bin = std::env::var("COLMENA_CLAUDE_BIN").unwrap_or_else(|_| "claude".into());
+    let args: Vec<String> = std::env::var("COLMENA_CLAUDE_ARGS").map(|a| a.split_whitespace().map(String::from).collect()).unwrap_or_default();
+    let app = App::with_claude(token, home, accounts, bin, args);
     let scan_app = Arc::clone(&app);
     tokio::spawn(async move {
         loop {

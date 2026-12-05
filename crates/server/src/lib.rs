@@ -1,7 +1,9 @@
+pub mod terminal;
+
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Query, State,
+        Path as UrlPath, Query, State,
     },
     http::{header, HeaderMap, StatusCode},
     routing::{get, post},
@@ -26,12 +28,18 @@ pub struct App {
     pub accounts: Vec<Account>,
     pub store: Mutex<Store>,
     pub usage: Mutex<UsageStore>,
+    pub terminals: Mutex<std::collections::HashMap<String, Arc<terminal::Terminal>>>,
+    /// Qué se ejecuta al lanzar un agente (`COLMENA_CLAUDE_BIN`/`COLMENA_CLAUDE_ARGS`, solo desde el entorno del servidor, nunca del cliente).
+    pub claude_bin: String,
+    pub claude_args: Vec<String>,
     tx: broadcast::Sender<String>,
 }
 
 impl App {
-    pub fn new(token: String, home: PathBuf, accounts: Vec<Account>) -> Shared {
-        Arc::new(App { token, home, accounts, store: Default::default(), usage: Default::default(), tx: broadcast::channel(256).0 })
+    pub fn new(token: String, home: PathBuf, accounts: Vec<Account>) -> Shared { Self::with_claude(token, home, accounts, "claude".into(), vec![]) }
+    pub fn with_claude(token: String, home: PathBuf, accounts: Vec<Account>, claude_bin: String, claude_args: Vec<String>) -> Shared {
+        Arc::new(App { token, home, accounts, store: Default::default(), usage: Default::default(), terminals: Default::default(),
+            claude_bin, claude_args, tx: broadcast::channel(256).0 })
     }
     fn account_of(&self, config_dir: Option<&str>) -> Option<String> {
         account_for_config_dir(&self.accounts, config_dir.map(Path::new), &self.home).map(|a| a.id.clone())
@@ -88,6 +96,64 @@ async fn usage(State(app): State<Shared>, h: HeaderMap, Json(r): Json<UsageRepor
     app.usage.lock().unwrap().apply(acc.as_deref(), &r);
     let _ = app.tx.send(serde_json::json!({"type": "usage", "usage": app.usage_json()}).to_string());
     StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Deserialize)]
+struct LaunchReq { account_id: String, cwd: String, cols: Option<u16>, rows: Option<u16> }
+
+async fn launch(State(app): State<Shared>, h: HeaderMap, Json(r): Json<LaunchReq>) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, String)> {
+    if !authorized(&app, &h) { return Err((StatusCode::UNAUTHORIZED, "sin token".into())); }
+    // La cuenta debe ser una conocida: nunca se lanza "sin cuenta" ni con una carpeta de config arbitraria.
+    let acc = app.accounts.iter().find(|a| a.id == r.account_id).ok_or((StatusCode::BAD_REQUEST, "cuenta desconocida".to_string()))?;
+    let cwd = terminal::validate_cwd(&r.cwd).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let mut ts = app.terminals.lock().unwrap();
+    if ts.values().filter(|t| t.alive()).count() >= terminal::MAX_TERMINALS { return Err((StatusCode::TOO_MANY_REQUESTS, "demasiados terminales abiertos".into())); }
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let t = terminal::Terminal::spawn(id.clone(), acc.id.clone(), &app.claude_bin, &app.claude_args, cwd, &acc.config_dir, r.cols.unwrap_or(100), r.rows.unwrap_or(30))
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    ts.insert(id.clone(), t);
+    Ok((StatusCode::CREATED, Json(serde_json::json!({"id": id}))))
+}
+
+async fn terminals(State(app): State<Shared>, h: HeaderMap) -> Result<Json<Vec<terminal::TermInfo>>, StatusCode> {
+    if !authorized(&app, &h) { return Err(StatusCode::UNAUTHORIZED); }
+    Ok(Json(app.terminals.lock().unwrap().values().map(|t| t.info()).collect()))
+}
+
+async fn kill_terminal(State(app): State<Shared>, h: HeaderMap, UrlPath(id): UrlPath<String>) -> StatusCode {
+    if !authorized(&app, &h) { return StatusCode::UNAUTHORIZED; }
+    match app.terminals.lock().unwrap().remove(&id) { Some(t) => { t.kill(); StatusCode::NO_CONTENT } None => StatusCode::NOT_FOUND }
+}
+
+async fn term_ws(State(app): State<Shared>, h: HeaderMap, Query(q): Query<WsQuery>, UrlPath(id): UrlPath<String>, up: WebSocketUpgrade) -> Result<axum::response::Response, StatusCode> {
+    if q.token.as_deref() != Some(app.token.as_str()) || !origin_ok(&h) { return Err(StatusCode::UNAUTHORIZED); }
+    let t = app.terminals.lock().unwrap().get(&id).cloned().ok_or(StatusCode::NOT_FOUND)?;
+    Ok(up.on_upgrade(move |sock| term_session(t, sock)))
+}
+
+/// Binario: bytes de entrada/salida. Texto del cliente: `{"resize":{"cols":N,"rows":N}}`. Texto del servidor: `{"exit":N}`.
+async fn term_session(t: Arc<terminal::Terminal>, mut sock: WebSocket) {
+    let (backlog, mut rx, exited) = t.subscribe();
+    if !backlog.is_empty() && sock.send(Message::Binary(backlog.into())).await.is_err() { return; }
+    if let Some(c) = exited { let _ = sock.send(Message::Text(serde_json::json!({"exit": c}).to_string().into())).await; return; }
+    loop {
+        tokio::select! {
+            out = rx.recv() => match out {
+                Ok(terminal::TermMsg::Out(b)) => if sock.send(Message::Binary(b.into())).await.is_err() { return },
+                Ok(terminal::TermMsg::Exit(c)) => { let _ = sock.send(Message::Text(serde_json::json!({"exit": c}).to_string().into())).await; return; }
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => return,
+            },
+            inp = sock.recv() => match inp {
+                Some(Ok(Message::Binary(b))) => t.write(&b),
+                Some(Ok(Message::Text(s))) => if let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) {
+                    if let (Some(c), Some(r)) = (v["resize"]["cols"].as_u64(), v["resize"]["rows"].as_u64()) { t.resize(c.min(400) as u16, r.min(200) as u16); }
+                },
+                Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return,
+                _ => {}
+            },
+        }
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -193,6 +259,10 @@ fn api(app: Shared) -> Router {
         .route("/api/agents", get(agents))
         .route("/api/accounts", get(accounts))
         .route("/ws", get(ws))
+        .route("/api/launch", post(launch))
+        .route("/api/terminals", get(terminals))
+        .route("/api/terminals/{id}", axum::routing::delete(kill_terminal))
+        .route("/term/{id}", get(term_ws))
         .with_state(app)
 }
 
