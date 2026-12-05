@@ -261,11 +261,46 @@ pub fn scan_transcripts(app: &App) {
                 let (Some(sid), Ok(meta)) = (p.file_stem().and_then(|s| s.to_str()), f.metadata()) else { continue };
                 let age = meta.modified().ok().and_then(|m| now.duration_since(m).ok()).unwrap_or(Duration::ZERO).as_secs();
                 if age > RECENT { continue; }
-                let changed = app.store.lock().unwrap().observe_transcript(sid, &acc.id, age);
+                let (cwd, title) = transcript_meta(&p);
+                let mut store = app.store.lock().unwrap();
+                let changed = store.observe_transcript(sid, &acc.id, age);
+                let meta = store.set_meta(sid, cwd, title, &p.to_string_lossy());
+                drop(store);
                 if let Some(a) = changed { app.publish(&a); }
+                if let Some(a) = meta { app.publish(&a); }
             }
         }
     }
+    // Un transcript borrado nunca aparece en el recorrido: se detecta por ausencia.
+    let gone = app.store.lock().unwrap().reap_missing(|t| Path::new(t).exists());
+    for a in gone { app.publish(&a); }
+}
+
+/// Carpeta de trabajo y nombre de la sesión según el transcript. Lee solo el principio (cwd) y el final
+/// (títulos). Prioridad del nombre: `/rename` > nombre de agente > título automático.
+fn transcript_meta(path: &Path) -> (Option<String>, Option<String>) {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else { return (None, None) };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut head = vec![0u8; len.min(32 * 1024) as usize];
+    let _ = f.read_exact(&mut head);
+    let cwd = String::from_utf8_lossy(&head).lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find_map(|v| v.get("cwd").and_then(|c| c.as_str()).map(String::from));
+    let start = len.saturating_sub(128 * 1024);
+    let mut tail = Vec::new();
+    if f.seek(SeekFrom::Start(start)).is_ok() { let _ = f.read_to_end(&mut tail); }
+    let (mut custom, mut agent, mut ai) = (None, None, None);
+    for v in String::from_utf8_lossy(&tail).lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok()) {
+        let get = |k: &str| v.get(k).and_then(|x| x.as_str()).filter(|s| !s.trim().is_empty()).map(String::from);
+        match v.get("type").and_then(|t| t.as_str()) {
+            Some("custom-title") => custom = get("customTitle").or(custom),
+            Some("agent-name") => agent = get("agentName").or(agent),
+            Some("ai-title") => ai = get("aiTitle").or(ai),
+            _ => {}
+        }
+    }
+    (cwd, custom.or(agent).or(ai))
 }
 
 async fn agents(State(app): State<Shared>, h: HeaderMap) -> Result<Json<Vec<Agent>>, StatusCode> {
@@ -428,6 +463,25 @@ mod tests {
         scan_transcripts(&a);
         let v = a.store.lock().unwrap().agents();
         assert_eq!((v[0].session_id.as_str(), v[0].account_id.as_deref()), ("sess1", Some("personal")));
+    }
+
+    #[test]
+    fn scan_reads_name_and_cwd_and_reaps_deleted_sessions() {
+        let (d, a) = app();
+        let dir = d.path().join(".claude-personal/projects/-p");
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("sess2.jsonl");
+        std::fs::write(&f, concat!(
+            "{\"type\":\"user\",\"cwd\":\"/work/mi-app\"}\n",
+            "{\"type\":\"ai-title\",\"aiTitle\":\"Titulo auto\"}\n",
+            "{\"type\":\"agent-name\",\"agentName\":\"nombre-agente\"}\n",
+            "{\"type\":\"custom-title\",\"customTitle\":\"Mi tab\"}\n")).unwrap();
+        scan_transcripts(&a);
+        let v = a.store.lock().unwrap().agents();
+        assert_eq!((v[0].cwd.as_deref(), v[0].title.as_deref()), (Some("/work/mi-app"), Some("Mi tab")));
+        std::fs::remove_file(&f).unwrap();
+        scan_transcripts(&a);
+        assert_eq!(a.store.lock().unwrap().agents()[0].status, colmena_core::event::Status::Ended);
     }
 
     #[tokio::test]

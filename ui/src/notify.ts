@@ -8,6 +8,8 @@ interface Seen { status: Status; since: number; workingSince: number | null; las
 export interface NotifyOpts { minTurnMs: number; remindAfterMs: number; dedupeMs: number }
 const DEFAULTS: NotifyOpts = { minTurnMs: 8000, remindAfterMs: 60000, dedupeMs: 4000 };
 
+/** Nombre para mostrar: el de la sesión (/rename o título automático), si no la carpeta, si no el id corto. */
+export const nameOf = (a: Agent) => a.title?.trim() || projectOf(a);
 export const projectOf = (a: Agent) => (a.cwd ? a.cwd.split(/[\\/]/).filter(Boolean).pop() ?? "" : "") || a.session_id.slice(0, 6);
 
 function notice(kind: NoticeKind, a: Agent): Notice {

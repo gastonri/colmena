@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Notifier, projectOf } from "./notify";
+import { Notifier, projectOf, nameOf } from "./notify";
 import type { Agent, Status } from "./types";
 
 const ag = (status: Status, sid = "s1", cwd: string | null = "/w/api"): Agent =>
@@ -52,5 +52,7 @@ describe("Notifier", () => {
   it("proyecto: último tramo de la ruta (también Windows) o id corto", () => {
     expect(projectOf(ag("idle", "abcdef123", "C:\\Users\\x\\mi-app"))).toBe("mi-app");
     expect(projectOf(ag("idle", "abcdef123", null))).toBe("abcdef");
+    expect(nameOf({ ...ag("idle", "abcdef123", "/x/mi-app"), title: "Arreglar login" })).toBe("Arreglar login");
+    expect(nameOf({ ...ag("idle", "abcdef123", "/x/mi-app"), title: "  " })).toBe("mi-app");
   });
 });

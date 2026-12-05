@@ -30,6 +30,7 @@
 | 26 | Terminales: el cliente nunca elige el comando; la cuenta se valida contra las conocidas y se fija en `CLAUDE_CONFIG_DIR`; PTY con `portable-pty` (ConPTY en Windows) | Lanzar = ejecutar comandos |
 | 27 | Backlog de 256 KB por terminal, enviado bajo el mismo candado que se suscribe | Quien se conecta tarde (o recarga) ve el historial sin huecos |
 | 28 | CI en tres sistemas operativos desde temprano | Es la única forma de validar macOS y Windows sin acceso a esas máquinas; ya encontró un bug real |
+| 29 | Nombre del agente = `/rename` > nombre de agente > título automático > carpeta > id corto, leído del transcript (`custom-title`, `agent-name`, `ai-title`); un transcript borrado pasa la sesión a `ended` | Los UUID no dicen nada; Claude no emite `SessionEnd` al borrar una sesión |
 
 ## Lecciones técnicas
 - **El CI en macOS y Windows encontró un bug que Linux no veía**: comparar una ruta inexistente contra una normalizada falla por `/var` → `/private/var` (macOS) y el prefijo `\\?\` (Windows). `real()` ahora normaliza el ancestro existente más largo.

@@ -8,8 +8,8 @@ import { Sim, type Actor } from "./sim";
 import type { State } from "./state";
 import { barColor, clampPct } from "./usageUi";
 import type { Agent } from "./types";
+import { nameOf } from "./notify";
 
-const base = (p: string | null) => (p ? p.split(/[\\/]/).filter(Boolean).pop() ?? "" : "");
 const FONT = "ui-monospace,Menlo,monospace";
 const BOTTOM_MARGIN = 40;                                          // espacio bajo la última sala: los personajes entran por ahí
 
@@ -52,7 +52,7 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
     const screen = !act ? "off" : seated && act.mode === "seated" ? screenFor(act.status, act.tool, act.sleeping) : act.status === "waiting" ? "alert" : "dim";
     drawDesk(ctx, sx + 4, sy + 46, ag ? screen : "off", col, t);
     if (ag) {
-      label(ctx, base(ag.cwd) || ag.session_id.slice(0, 6), sx + 32, sy + 66);
+      label(ctx, nameOf(ag), sx + 32, sy + 66);
       const pct = st.usage.context[ag.session_id];
       if (pct !== undefined) contextBar(ctx, sx + 16, sy + 78, 32, clampPct(pct));     // cuánto contexto le queda
     }

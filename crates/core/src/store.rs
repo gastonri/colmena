@@ -16,6 +16,11 @@ pub struct Agent {
     pub status: Status,
     pub tool: Option<String>,
     pub last_event: String,
+    /// Nombre de la sesión (`/rename`, nombre de agente o título automático) leído del transcript.
+    pub title: Option<String>,
+    /// Ruta del transcript: sirve para detectar que se borró la sesión. No sale hacia la UI.
+    #[serde(skip)]
+    pub transcript: Option<String>,
 }
 
 #[derive(Default)]
@@ -34,6 +39,8 @@ impl Store {
             status: Status::Idle,
             tool: None,
             last_event: String::new(),
+            title: None,
+            transcript: None,
         });
         a.source = Source::Hook; // un hook siempre gana sobre lo adivinado por transcript
         if env.account_id.is_some() {
@@ -41,6 +48,9 @@ impl Store {
         }
         if p.cwd.is_some() {
             a.cwd = p.cwd;
+        }
+        if p.transcript_path.is_some() {
+            a.transcript = p.transcript_path;
         }
         match p.hook_event_name.as_str() {
             "SessionStart" => { a.status = Status::Idle; a.tool = None; }
@@ -72,11 +82,35 @@ impl Store {
             Some(a) => { a.status = status; Some(a.clone()) }
             None => {
                 let a = Agent { source: Source::Transcript, session_id: session_id.into(), account_id: Some(account_id.into()),
-                    cwd: None, status, tool: None, last_event: "transcript".into() };
+                    cwd: None, status, tool: None, last_event: "transcript".into(), title: None, transcript: None };
                 self.agents.insert(session_id.into(), a.clone());
                 Some(a)
             }
         }
+    }
+
+    /// Completa lo que se lee del transcript (carpeta, nombre, ruta). Devuelve el agente si cambió algo visible.
+    pub fn set_meta(&mut self, session_id: &str, cwd: Option<String>, title: Option<String>, path: &str) -> Option<Agent> {
+        let a = self.agents.get_mut(session_id)?;
+        let mut changed = false;
+        if a.cwd.is_none() && cwd.is_some() { a.cwd = cwd; changed = true; }
+        if title.is_some() && a.title != title { a.title = title; changed = true; }
+        if a.transcript.is_none() { a.transcript = Some(path.into()); }
+        changed.then(|| a.clone())
+    }
+
+    /// Sesiones cuyo transcript ya no existe (se borró desde Claude Code): pasan a `ended`
+    /// para que salgan de la oficina. Claude no emite `SessionEnd` al borrar.
+    pub fn reap_missing(&mut self, exists: impl Fn(&str) -> bool) -> Vec<Agent> {
+        let mut out = vec![];
+        for a in self.agents.values_mut() {
+            if a.status == Status::Ended { continue; }
+            if a.transcript.as_deref().is_some_and(|t| !exists(t)) {
+                a.status = Status::Ended; a.tool = None; a.last_event = "transcript_deleted".into();
+                out.push(a.clone());
+            }
+        }
+        out
     }
 
     pub fn agents(&self) -> Vec<Agent> {
@@ -138,6 +172,19 @@ mod tests {
         assert_eq!(s.apply(notif("a", Some("permission_prompt"))).status, Status::Waiting);
         assert_eq!(s.apply(notif("b", Some("elicitation_dialog"))).status, Status::Waiting);
         assert_eq!(s.apply(notif("c", None)).status, Status::Waiting); // versiones sin el campo
+    }
+
+    #[test]
+    fn meta_del_transcript_y_borrado_de_sesion() {
+        let mut s = Store::default();
+        s.observe_transcript("x", "personal", 1);
+        let a = s.set_meta("x", Some("/p/mi-app".into()), Some("Arreglar login".into()), "/t/x.jsonl").unwrap();
+        assert_eq!((a.cwd.as_deref(), a.title.as_deref()), (Some("/p/mi-app"), Some("Arreglar login")));
+        assert!(s.set_meta("x", Some("/p/mi-app".into()), Some("Arreglar login".into()), "/t/x.jsonl").is_none()); // sin cambios, sin ruido
+        assert!(s.reap_missing(|_| true).is_empty());
+        let r = s.reap_missing(|_| false);
+        assert_eq!((r.len(), r[0].status), (1, Status::Ended));
+        assert!(s.reap_missing(|_| false).is_empty()); // ya terminada, no se repite
     }
 
     #[test]

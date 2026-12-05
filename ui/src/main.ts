@@ -1,6 +1,6 @@
 import { render } from "./render";
 import { Sim } from "./sim";
-import { Notifier, type Notice } from "./notify";
+import { Notifier, nameOf, projectOf, type Notice } from "./notify";
 import { murmurLevel, Sound } from "./sound";
 import { loadSettings, saveSettings } from "./settings";
 import { barColor, clampPct, limitText } from "./usageUi";
@@ -54,7 +54,7 @@ function panel() {
     });
     return [head, ...bars, ...mine.map((a) => {
       const row = document.createElement("div"); row.className = "ag";
-      const n = document.createElement("span"); n.textContent = (a.cwd?.split(/[\\/]/).filter(Boolean).pop()) || a.session_id.slice(0, 8);
+      const n = document.createElement("span"); n.textContent = nameOf(a); n.title = `${a.title ? projectOf(a) + " · " : ""}${a.session_id}`;
       const ctxPct = st.usage.context[a.session_id];
       const s = document.createElement("small"); s.textContent = label[a.status] + (a.tool && a.status === "working" ? ` · ${a.tool}` : "") + (ctxPct !== undefined ? ` · ctx ${Math.round(ctxPct)}%` : "");
       row.append(n, s); return row;
