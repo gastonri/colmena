@@ -1,0 +1,38 @@
+name: desktop
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ". -> target\nsrc-tauri -> target" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - name: Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: UI
+        run: cd ui && npm ci && npm run build
+      - name: Helper binaries
+        shell: bash
+        run: |
+          cargo build --release -p colmena-hook -p colmena-statusline
+          mkdir -p src-tauri/bin
+          cp target/release/colmena-hook* target/release/colmena-statusline* src-tauri/bin/ 2>/dev/null || true
+          rm -f src-tauri/bin/*.d src-tauri/bin/*.pdb
+          ls src-tauri/bin
+      - name: Bundle
+        run: cd src-tauri && npx --yes @tauri-apps/cli@2 build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: colmena-${{ matrix.os }}
+          path: src-tauri/target/release/bundle/**/*

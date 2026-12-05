@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/core", "crates/server", "crates/hook", "crates/statusline"]
+# La app de escritorio compila aparte (necesita WebKit/WebView2): `cargo test` del workspace no la toca.
+exclude = ["src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

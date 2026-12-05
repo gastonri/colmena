@@ -1,0 +1,21 @@
+[package]
+name = "colmena-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Colmena: oficina pixel-art multi-cuenta para Claude Code"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+colmena-core = { path = "../crates/core" }
+colmena-server = { path = "../crates/server" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

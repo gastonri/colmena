@@ -10,6 +10,7 @@ use axum::{
     Json, Router,
 };
 use colmena_core::{
+    installer, statusline,
     account::{account_for_config_dir, account_for_transcript, Account},
     event::{Envelope, HookRequest},
     store::{Agent, Store},
@@ -22,6 +23,12 @@ use std::{
 };
 use tokio::sync::broadcast;
 
+/// Ejecutable hermano del actual (`<nombre>[.exe]`): ahí compila y se instala el hook.
+pub fn sibling_bin(name: &str) -> PathBuf {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(&exe))).unwrap_or_else(|| exe.into())
+}
+
 pub struct App {
     pub token: String,
     pub home: PathBuf,
@@ -32,14 +39,19 @@ pub struct App {
     /// Qué se ejecuta al lanzar un agente (`COLMENA_CLAUDE_BIN`/`COLMENA_CLAUDE_ARGS`, solo desde el entorno del servidor, nunca del cliente).
     pub claude_bin: String,
     pub claude_args: Vec<String>,
+    pub hook_bin: PathBuf,
+    pub statusline_bin: PathBuf,
     tx: broadcast::Sender<String>,
 }
 
 impl App {
     pub fn new(token: String, home: PathBuf, accounts: Vec<Account>) -> Shared { Self::with_claude(token, home, accounts, "claude".into(), vec![]) }
     pub fn with_claude(token: String, home: PathBuf, accounts: Vec<Account>, claude_bin: String, claude_args: Vec<String>) -> Shared {
+        Self::build(token, home, accounts, claude_bin, claude_args, sibling_bin("colmena-hook"), sibling_bin("colmena-statusline"))
+    }
+    pub fn build(token: String, home: PathBuf, accounts: Vec<Account>, claude_bin: String, claude_args: Vec<String>, hook_bin: PathBuf, statusline_bin: PathBuf) -> Shared {
         Arc::new(App { token, home, accounts, store: Default::default(), usage: Default::default(), terminals: Default::default(),
-            claude_bin, claude_args, tx: broadcast::channel(256).0 })
+            claude_bin, claude_args, hook_bin, statusline_bin, tx: broadcast::channel(256).0 })
     }
     fn account_of(&self, config_dir: Option<&str>) -> Option<String> {
         account_for_config_dir(&self.accounts, config_dir.map(Path::new), &self.home).map(|a| a.id.clone())
@@ -96,6 +108,44 @@ async fn usage(State(app): State<Shared>, h: HeaderMap, Json(r): Json<UsageRepor
     app.usage.lock().unwrap().apply(acc.as_deref(), &r);
     let _ = app.tx.send(serde_json::json!({"type": "usage", "usage": app.usage_json()}).to_string());
     StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Serialize)]
+struct SetupRow { id: String, name: String, config_dir: String, hooks: bool, usage: bool }
+
+async fn setup_get(State(app): State<Shared>, h: HeaderMap) -> Result<Json<Vec<SetupRow>>, StatusCode> {
+    if !authorized(&app, &h) { return Err(StatusCode::UNAUTHORIZED); }
+    Ok(Json(app.accounts.iter().map(|a| { let s = a.config_dir.join("settings.json");
+        SetupRow { id: a.id.clone(), name: a.name.clone(), config_dir: a.config_dir.display().to_string(), hooks: installer::is_installed(&s), usage: statusline::is_installed(&s) } }).collect()))
+}
+
+#[derive(serde::Deserialize)]
+struct SetupReq { account_id: String, what: String, action: String }
+
+/// Instala/quita hooks o el puente de uso en UNA cuenta. El consentimiento lo pide la UI antes de llamar acá;
+/// el instalador es el mismo del CLI: backup único, no toca hooks ajenos, aborta ante un settings.json que no entiende.
+async fn setup_post(State(app): State<Shared>, h: HeaderMap, Json(r): Json<SetupReq>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    if !authorized(&app, &h) { return Err((StatusCode::UNAUTHORIZED, "sin token".into())); }
+    let acc = app.accounts.iter().find(|a| a.id == r.account_id).ok_or((StatusCode::BAD_REQUEST, "cuenta desconocida".to_string()))?;
+    let settings = acc.config_dir.join("settings.json");
+    let (install, usage) = match (r.action.as_str(), r.what.as_str()) {
+        ("install", "hooks") => (true, false), ("uninstall", "hooks") => (false, false),
+        ("install", "usage") => (true, true), ("uninstall", "usage") => (false, true),
+        _ => return Err((StatusCode::BAD_REQUEST, "acción inválida".into())),
+    };
+    let bin = if usage { &app.statusline_bin } else { &app.hook_bin };
+    if install && !bin.is_file() { return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("no encuentro {}", bin.display()))); }
+    let res = match (install, usage) {
+        (true, false) => installer::install(&settings, &format!("\"{}\"", bin.display())),
+        (false, false) => installer::uninstall(&settings),
+        (true, true) => statusline::install(&settings, &bin.display().to_string()),
+        (false, true) => statusline::uninstall(&settings),
+    };
+    match res {
+        Ok(installer::Outcome::Changed { backup }) => Ok(Json(serde_json::json!({"result": "changed", "backup": backup}))),
+        Ok(installer::Outcome::Unchanged) => Ok(Json(serde_json::json!({"result": "unchanged"}))),
+        Err(e) => Err((StatusCode::CONFLICT, e.to_string())),
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -259,11 +309,62 @@ fn api(app: Shared) -> Router {
         .route("/api/agents", get(agents))
         .route("/api/accounts", get(accounts))
         .route("/ws", get(ws))
+        .route("/api/setup", get(setup_get).post(setup_post))
         .route("/api/launch", post(launch))
         .route("/api/terminals", get(terminals))
         .route("/api/terminals/{id}", axum::routing::delete(kill_terminal))
         .route("/term/{id}", get(term_ws))
         .with_state(app)
+}
+
+/// Cómo arrancar el servidor: lo comparten el binario `colmena-server` y la app de escritorio.
+pub struct Config {
+    pub home: PathBuf,
+    pub accounts: Vec<Account>,
+    pub claude_bin: String,
+    pub claude_args: Vec<String>,
+    pub ui_dir: Option<PathBuf>,
+    /// 0 = puerto libre cualquiera.
+    pub port: u16,
+    pub hook_bin: PathBuf,
+    pub statusline_bin: PathBuf,
+}
+
+pub struct Running { pub port: u16, pub token: String, pub app: Shared }
+
+impl Running {
+    /// URL de la oficina. El token va en la URL: es un secreto (quien la tenga ve y lanza agentes).
+    pub fn url(&self) -> String { format!("http://127.0.0.1:{}/?token={}", self.port, self.token) }
+}
+
+/// Escucha solo en loopback (lanzar agentes es ejecución de comandos), publica puerto+token para los hooks
+/// (`server.json`, 0600) y deja corriendo el servidor y el watcher de transcripts como tareas de tokio.
+pub async fn start(cfg: Config) -> std::io::Result<Running> {
+    let token = uuid::Uuid::new_v4().simple().to_string();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", cfg.port)).await?;
+    let port = listener.local_addr()?.port();
+
+    let file = colmena_core::paths::server_file();
+    std::fs::create_dir_all(file.parent().unwrap())?;
+    std::fs::write(&file, serde_json::json!({"port": port, "token": token}).to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600))?;
+    }
+
+    let app = App::build(token.clone(), cfg.home, cfg.accounts, cfg.claude_bin, cfg.claude_args, cfg.hook_bin, cfg.statusline_bin);
+    let scan = Arc::clone(&app);
+    tokio::spawn(async move {
+        loop {
+            let a = Arc::clone(&scan);
+            let _ = tokio::task::spawn_blocking(move || scan_transcripts(&a)).await;
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+        }
+    });
+    let router = router_with_ui(Arc::clone(&app), cfg.ui_dir);
+    tokio::spawn(async move { let _ = axum::serve(listener, router).await; });
+    Ok(Running { port, token, app })
 }
 
 #[cfg(test)]
@@ -343,5 +444,29 @@ mod tests {
         assert_eq!(u["limits"]["trabajo"]["five_hour"]["used_percentage"], 42.0);
         assert!(u["limits"].get("personal").is_none());
         assert_eq!(u["context"]["s1"], 8.0);
+    }
+
+    #[tokio::test]
+    async fn setup_installs_per_account_and_refuses_bad_input() {
+        let d = tempfile::tempdir().unwrap();
+        for n in [".claude-personal", ".claude-trabajo"] { std::fs::create_dir(d.path().join(n)).unwrap(); }
+        std::fs::write(d.path().join(".claude-trabajo/settings.json"), "{rota").unwrap();
+        let fake = d.path().join("colmena-hook"); std::fs::write(&fake, "").unwrap();
+        let a = App::build("t".into(), d.path().into(), colmena_core::account::discover(d.path()), "claude".into(), vec![], fake.clone(), fake.clone());
+        let r = router(a);
+        let post = |acc: &str, what: &str, action: &str, tok: &str| Request::post("/api/setup").header("authorization", format!("Bearer {tok}")).header("content-type", "application/json")
+            .body(Body::from(serde_json::json!({"account_id": acc, "what": what, "action": action}).to_string())).unwrap();
+        assert_eq!(r.clone().oneshot(post("personal", "hooks", "install", "mal")).await.unwrap().status(), 401);
+        assert_eq!(r.clone().oneshot(post("inventada", "hooks", "install", "t")).await.unwrap().status(), 400);
+        assert_eq!(r.clone().oneshot(post("personal", "hooks", "borrar-todo", "t")).await.unwrap().status(), 400);
+        assert_eq!(r.clone().oneshot(post("personal", "hooks", "install", "t")).await.unwrap().status(), 200);
+        assert!(installer::is_installed(&d.path().join(".claude-personal/settings.json")));
+        // un settings.json roto no se toca: 409 con el motivo, y las otras cuentas no se ven afectadas
+        assert_eq!(r.clone().oneshot(post("trabajo", "hooks", "install", "t")).await.unwrap().status(), 409);
+        assert_eq!(std::fs::read_to_string(d.path().join(".claude-trabajo/settings.json")).unwrap(), "{rota");
+        let list = r.oneshot(Request::get("/api/setup").header("authorization", "Bearer t").body(Body::empty()).unwrap()).await.unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&list.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        let row = |id: &str| v.as_array().unwrap().iter().find(|x| x["id"] == id).unwrap().clone();
+        assert_eq!((row("personal")["hooks"].as_bool(), row("trabajo")["hooks"].as_bool()), (Some(true), Some(false)));
     }
 }

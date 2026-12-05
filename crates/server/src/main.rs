@@ -1,6 +1,5 @@
 use colmena_core::{account::{load_accounts, Account}, installer, paths, statusline};
-use colmena_server::{router, scan_transcripts, App};
-use std::{io::Write, path::PathBuf, sync::Arc, time::Duration};
+use std::{io::Write, path::PathBuf};
 
 const USAGE: &str = "uso: colmena-server [serve | status | install-hooks | uninstall-hooks | install-statusline | uninstall-statusline] [--account ID] [--yes] [--dry-run]";
 
@@ -89,38 +88,15 @@ async fn main() {
     }
 
     for a in &accounts { println!("cuenta {:<10} {}", a.id, a.config_dir.display()); }
-    let token = uuid::Uuid::new_v4().simple().to_string();
-    let port = std::env::var("COLMENA_PORT").unwrap_or_else(|_| "0".into());
-    // Solo loopback: lanzar agentes (fase 5) es ejecución de comandos.
-    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await.expect("bind");
-    let port = listener.local_addr().unwrap().port();
-
-    let file = paths::server_file();
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(&file, serde_json::json!({"port": port, "token": token}).to_string()).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
-    }
-    println!("colmena escuchando en 127.0.0.1:{port}");
-    if colmena_server::ui_dir().is_some() {
-        // El token va en la URL: tratarla como secreto (quien la tenga puede ver tus agentes).
-        println!("oficina: http://127.0.0.1:{port}/?token={token}");
-    } else {
-        println!("(sin UI: compilá `ui/` con `npm run build` o fijá COLMENA_UI_DIR)");
-    }
-
+    let port: u16 = std::env::var("COLMENA_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let bin = std::env::var("COLMENA_CLAUDE_BIN").unwrap_or_else(|_| "claude".into());
     let args: Vec<String> = std::env::var("COLMENA_CLAUDE_ARGS").map(|a| a.split_whitespace().map(String::from).collect()).unwrap_or_default();
-    let app = App::with_claude(token, home, accounts, bin, args);
-    let scan_app = Arc::clone(&app);
-    tokio::spawn(async move {
-        loop {
-            let a = Arc::clone(&scan_app);
-            let _ = tokio::task::spawn_blocking(move || scan_transcripts(&a)).await;
-            tokio::time::sleep(Duration::from_millis(1500)).await;
-        }
-    });
-    axum::serve(listener, router(app)).await.unwrap();
+    let ui_dir = colmena_server::ui_dir();
+    let run = colmena_server::start(colmena_server::Config { home, accounts, claude_bin: bin, claude_args: args, ui_dir: ui_dir.clone(), port,
+        hook_bin: colmena_server::sibling_bin("colmena-hook"), statusline_bin: colmena_server::sibling_bin("colmena-statusline") })
+        .await.expect("no se pudo arrancar el servidor");
+    println!("colmena escuchando en 127.0.0.1:{}", run.port);
+    if ui_dir.is_some() { println!("oficina: {}", run.url()); }   // el token va en la URL: tratarla como secreto
+    else { println!("(sin UI: compilá `ui/` con `npm run build` o fijá COLMENA_UI_DIR)"); }
+    std::future::pending::<()>().await;
 }
