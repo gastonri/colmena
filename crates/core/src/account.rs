@@ -18,9 +18,21 @@ impl Account {
     }
 }
 
-/// Resuelve symlinks para que `~/.claude -> ~/.claude-trabajo` cuente como "trabajo".
+/// Normaliza una ruta aunque no exista todavía: resuelve symlinks (y el prefijo `\\?\` de Windows)
+/// en el ancestro existente más largo y le pega el resto. Sin esto, comparar una ruta que aún no
+/// existe contra una ya normalizada falla (p. ej. `/var` vs `/private/var` en macOS).
 fn real(p: &Path) -> PathBuf {
-    std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
+    let mut rest: Vec<&std::ffi::OsStr> = Vec::new();
+    let mut cur = p;
+    loop {
+        if let Ok(c) = std::fs::canonicalize(cur) {
+            return rest.iter().rev().fold(c, |acc, part| acc.join(part));
+        }
+        match (cur.parent(), cur.file_name()) {
+            (Some(parent), Some(name)) => { rest.push(name); cur = parent; }
+            _ => return p.to_path_buf(),
+        }
+    }
 }
 
 /// Cuentas desde `accounts.json`; si no existe, autodetecta `~/.claude` y `~/.claude-*`.
@@ -112,6 +124,14 @@ mod tests {
         std::os::unix::fs::symlink(d.path().join(".claude-trabajo"), d.path().join(".claude")).unwrap();
         let a = vec![Account { id: "trabajo".into(), name: "trabajo".into(), config_dir: d.path().join(".claude-trabajo"), color: "#fff".into() }];
         assert_eq!(account_for_config_dir(&a, None, d.path()).unwrap().id, "trabajo");
+    }
+
+    #[test]
+    fn nonexistent_paths_normalize_like_existing_ones() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a/b/no-existe.jsonl");
+        assert!(real(&p).ends_with("a/b/no-existe.jsonl"));
+        assert_eq!(real(&p), real(d.path()).join("a/b/no-existe.jsonl"));
     }
 
     #[test]
