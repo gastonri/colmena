@@ -1,8 +1,19 @@
 // Mobiliario, ventana/reloj, mascota y efectos. Todo en coordenadas locales de la sala.
 import { shade } from "./art";
 import type { Rect } from "./geom";
+import { drawSprite, drawSpriteFit, PAL, sheetReady, SPR } from "./sprites";
 
 export function drawWall(ctx: CanvasRenderingContext2D, w: number, color: string, sky: string, windows: Rect[], clock: string, cx: number, cy: number) {
+  if (sheetReady()) {
+    ctx.fillStyle = PAL.white; ctx.fillRect(0, 0, w, 32);
+    ctx.fillStyle = PAL.mist; ctx.fillRect(0, 12, w, 1); ctx.fillRect(0, 22, w, 1);
+    ctx.fillStyle = PAL.slate; ctx.fillRect(0, 0, w, 4);
+    ctx.fillStyle = color; ctx.fillRect(0, 28, w, 4);                // zócalo con el color de la cuenta
+    for (const r of windows) drawSpriteFit(ctx, SPR.window, r.x, r.y, r.w, r.h);
+    ctx.fillStyle = PAL.ink; ctx.fillRect(cx - 17, cy - 7, 34, 14);
+    ctx.fillStyle = "#ff5d6c"; ctx.font = "bold 11px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock, cx, cy + 1);
+    return;
+  }
   ctx.fillStyle = shade(color, 0.55); ctx.fillRect(0, 0, w, 32);
   ctx.fillStyle = color; ctx.fillRect(0, 29, w, 3);
   for (const r of windows) {
@@ -27,12 +38,37 @@ export function drawWhiteboard(ctx: CanvasRenderingContext2D, x: number, y: numb
 }
 
 export function drawFloor(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
+  if (sheetReady()) {                                                // ladrillos azules de 32x8, cada fila corrida 16 px
+    for (let y = 32, row = 0; y < h; y += 8, row++) {
+      for (let x = -(row % 2) * 16; x < w; x += 32) {
+        const x0 = Math.max(0, x), x1 = Math.min(w, x + 32);
+        ctx.fillStyle = PAL.sky; ctx.fillRect(x0, y, x1 - x0, 8);
+        ctx.fillStyle = PAL.hi; ctx.fillRect(x0, y, x1 - x0, 1);
+        ctx.fillStyle = PAL.navy; ctx.fillRect(x0, y + 7, x1 - x0, 1);
+        if (x + 31 < w && x + 31 >= 0) ctx.fillRect(x + 31, y, 1, 8);
+      }
+    }
+    ctx.globalAlpha = 0.1; ctx.fillStyle = color; ctx.fillRect(0, 32, w, h - 32); ctx.globalAlpha = 1;   // apenas tinte de la cuenta
+    return;
+  }
   for (let ty = 2; ty < h / 16; ty++) for (let tx = 0; tx < w / 16; tx++) {
     ctx.fillStyle = shade(color, (tx + ty) % 2 ? 0.22 : 0.26); ctx.fillRect(tx * 16, ty * 16, 16, 16);
   }
 }
 
 export function drawCoffee(ctx: CanvasRenderingContext2D, r: Rect, busy: boolean, t: number) {
+  if (sheetReady()) {
+    drawSprite(ctx, SPR.desk, r.x, r.y, 2);                          // mesada
+    drawSprite(ctx, SPR.coffeeMaker, r.x + 8, r.y - 12, 2);
+    drawSprite(ctx, SPR.mug, r.x + 30, r.y - 5, 2);
+    ctx.fillStyle = busy ? "#ff5a4a" : "#6fe08a"; ctx.fillRect(r.x + 10, r.y - 6, 2, 2);
+    if (busy) for (let i = 0; i < 3; i++) {                           // vapor
+      const p = ((t / 900) + i / 3) % 1;
+      ctx.globalAlpha = 0.6 * (1 - p); ctx.fillStyle = "#fff"; ctx.fillRect(r.x + 18 + Math.sin(p * 9 + i) * 2, r.y - 14 - p * 14, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
   ctx.fillStyle = "#3b3f4a"; ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.fillStyle = "#2a2d36"; ctx.fillRect(r.x + 2, r.y + 3, r.w - 4, 8);
   ctx.fillStyle = busy ? "#ff5a4a" : "#6fe08a"; ctx.fillRect(r.x + 3, r.y + 14, 3, 3);
@@ -44,26 +80,38 @@ export function drawCoffee(ctx: CanvasRenderingContext2D, r: Rect, busy: boolean
   ctx.globalAlpha = 1;
 }
 export function drawWater(ctx: CanvasRenderingContext2D, r: Rect, t: number) {
+  if (sheetReady()) {
+    drawSprite(ctx, SPR.cooler, r.x, r.y, 2);
+    ctx.fillStyle = PAL.hi; ctx.fillRect(r.x + 5, r.y + 4 + Math.round(Math.sin(t / 700)), 3, 2);   // burbuja
+    return;
+  }
   ctx.fillStyle = "#cfd6e0"; ctx.fillRect(r.x, r.y + 10, r.w, r.h - 10);
   ctx.fillStyle = "#7ec8f2"; ctx.fillRect(r.x + 2, r.y, r.w - 4, 11);
   ctx.fillStyle = "#b8e4fa"; ctx.fillRect(r.x + 4, r.y + 2 + Math.round(Math.sin(t / 700)), 3, 2);
   ctx.fillStyle = "#47536a"; ctx.fillRect(r.x + 5, r.y + 16, 6, 2);
 }
 export function drawCabinet(ctx: CanvasRenderingContext2D, r: Rect) {
+  if (sheetReady()) { drawSprite(ctx, SPR.cabinet, r.x, r.y, 1.5); return; }
   ctx.fillStyle = "#7d8696"; ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.fillStyle = "#5d6574"; for (let i = 0; i < 3; i++) ctx.fillRect(r.x + 2, r.y + 2 + i * 9, r.w - 4, 7);
   ctx.fillStyle = "#cfd3dc"; for (let i = 0; i < 3; i++) ctx.fillRect(r.x + r.w / 2 - 3, r.y + 5 + i * 9, 6, 2);
 }
 export function drawPlant(ctx: CanvasRenderingContext2D, r: Rect, t: number) {
+  if (sheetReady()) {
+    drawSprite(ctx, SPR.plant, r.x + Math.round(Math.sin(t / 900) * 0.6), r.y, 2);
+    return;
+  }
   ctx.fillStyle = "#8a5a3a"; ctx.fillRect(r.x + 4, r.y + 14, 10, 10);
   const sw = Math.sin(t / 900) * 1.5;                                 // se mece apenas
   ctx.fillStyle = "#3f9a55";
   for (const [dx, dy, w] of [[2, 4, 6], [9, 2, 6], [5, -2, 7], [-1, 8, 5], [12, 7, 5]] as const) ctx.fillRect(r.x + dx + sw * (1 - dy / 10), r.y + dy, w, 6);
 }
 export function drawSofaBack(ctx: CanvasRenderingContext2D, r: Rect) {
+  if (sheetReady()) { drawSprite(ctx, SPR.sofaBlue, r.x, r.y, 2); return; }
   ctx.fillStyle = "#6a4f8a"; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.fillStyle = "#7d60a0"; ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, 6);
 }
 export function drawSofaFront(ctx: CanvasRenderingContext2D, r: Rect) {
+  if (sheetReady()) { drawSprite(ctx, SPR.sofaBlue, r.x, r.y, 2, { fromRow: 9 }); return; }   // solo cojines y apoyabrazos: quien se sienta queda "dentro"
   ctx.fillStyle = "#7d60a0"; ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.fillStyle = "#5c4478"; ctx.fillRect(r.x, r.y, 6, r.h); ctx.fillRect(r.x + r.w - 6, r.y, 6, r.h); ctx.fillRect(r.x + 6, r.y + r.h - 3, r.w - 12, 3);
   ctx.fillStyle = "#8d70b0"; ctx.fillRect(r.x + 8, r.y + 1, r.w / 2 - 9, 7); ctx.fillRect(r.x + r.w / 2 + 1, r.y + 1, r.w / 2 - 9, 7);
@@ -71,6 +119,11 @@ export function drawSofaFront(ctx: CanvasRenderingContext2D, r: Rect) {
 
 /** Gato: 2 frames al caminar; acurrucado si está quieto. */
 export function drawCat(ctx: CanvasRenderingContext2D, x: number, y: number, face: 1 | -1, walking: boolean, phase: number) {
+  if (sheetReady()) {
+    const hop = walking ? Math.floor(phase) % 2 : 0;                  // al caminar da saltitos
+    drawSprite(ctx, SPR.cat, x - 12, y - 20 - hop, 1.5, { flip: face === -1 });
+    return;
+  }
   ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (face === -1) ctx.scale(-1, 1);
   ctx.fillStyle = "#d9893f";
   if (!walking) {

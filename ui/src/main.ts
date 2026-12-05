@@ -8,6 +8,7 @@ import { Dock } from "./term";
 import { applySetup, confirmText, fetchSetup, type What } from "./setup";
 import { loadRecent, pushRecent, validateLaunch } from "./launch";
 import { apiDirs, buildSuggestions, type Suggestion } from "./dirs";
+import { loadSprites } from "./sprites";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
 
@@ -149,6 +150,7 @@ lcwd.addEventListener("keydown", (e) => {
   else if (e.key === "Escape" && open) { e.preventDefault(); closeSug(); }
   else if (e.key === "Enter") { if (open && sugAct >= 0) { e.preventDefault(); pickSug(sugAct); } else void doLaunch(); }
 });
+loadSprites();
 void dock.restore();
 
 function connect(delay = 500) {

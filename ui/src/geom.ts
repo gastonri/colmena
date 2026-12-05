@@ -9,7 +9,7 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export interface Geom {
   w: number; h: number; grid: Grid; door: Pt; spawn: Pt;
   loungeY: number; rows: number; pois: Poi[];
-  furniture: Record<"coffee" | "water" | "cabinet" | "plant" | "sofaBack" | "sofaFront", Rect>;
+  furniture: Record<"coffee" | "water" | "cabinet" | "sofaBack" | "sofaFront", Rect>;
   windows: Rect[]; clock: Pt;
 }
 
@@ -29,22 +29,22 @@ export function roomGeom(rows: number, wTiles: number): Geom {
     costRect(grid, sx + 16, sy + 8, 32, 40, 6);                                    // zona de la silla: se evita cruzarla
   }
   const loungeY = top + rows * SEAT_H * TILE;
-  const furniture = {
-    coffee: { x: 24, y: loungeY, w: 16, h: 26 }, water: { x: 56, y: loungeY, w: 16, h: 28 },
-    cabinet: { x: 160, y: loungeY, w: 22, h: 28 }, plant: { x: 196, y: loungeY + 4, w: 18, h: 24 },
-    sofaBack: { x: 96, y: loungeY + 2, w: 48, h: 14 }, sofaFront: { x: 94, y: loungeY + 16, w: 52, h: 14 },
-  };
-  for (const k of ["coffee", "water", "cabinet", "plant"] as const) blockRect(grid, furniture[k].x, furniture[k].y, furniture[k].w, furniture[k].h);
-  blockRect(grid, 94, loungeY, 52, 30);
+  const furniture = {                                                                // medidas del arte del pack (2x): mesada 52x32, dispenser 18x34, sillón 66x32
+    coffee: { x: 18, y: loungeY, w: 52, h: 32 }, water: { x: 74, y: loungeY, w: 18, h: 32 },
+    cabinet: { x: 168, y: loungeY + 2, w: 39, h: 30 },
+    sofaBack: { x: 98, y: loungeY + 2, w: 66, h: 32 }, sofaFront: { x: 98, y: loungeY + 2, w: 66, h: 32 },
+  };                                                                                 // los muebles quedan entre x=16 y x=208: los pasillos laterales (ROOM_PAD) siguen libres para caminar de la puerta a los escritorios
+  for (const k of ["coffee", "water", "cabinet"] as const) blockRect(grid, furniture[k].x, furniture[k].y, furniture[k].w, furniture[k].h);
+  blockRect(grid, 98, loungeY, 66, 32);     // los bloqueos terminan en loungeY+32: la fila siguiente queda libre para sentarse y pasar
   const sy = loungeY + 44;                                                           // línea de pies frente al mobiliario
-  const windows = [{ x: 104, y: 6, w: 32, h: 20 }, { x: 144, y: 6, w: 32, h: 20 }];
+  const windows = [{ x: 140, y: 1, w: 39, h: 30 }];
   const g: Geom = {
-    w, h, grid, door: { x: w / 2, y: h - 6 }, spawn: { x: w / 2, y: h + 28 }, loungeY, rows, furniture, windows, clock: { x: w - 14, y: 16 },
+    w, h, grid, door: { x: w / 2, y: h - 6 }, spawn: { x: w / 2, y: h + 28 }, loungeY, rows, furniture, windows, clock: { x: w - 22, y: 16 },
     pois: [
-      { kind: "coffee", at: { x: 32, y: sy }, face: 1, sit: 0 }, { kind: "water", at: { x: 64, y: sy }, face: 1, sit: 0 },
-      { kind: "sofa", at: { x: 118, y: loungeY + 36 }, face: 1, sit: 16 }, { kind: "sofa", at: { x: 130, y: loungeY + 36 }, face: 1, sit: 16 },
-      { kind: "cabinet", at: { x: 171, y: sy }, face: -1, sit: 0 },
-      { kind: "window", at: { x: 120, y: top - 4 }, face: 1, sit: 0 }, { kind: "window", at: { x: 160, y: top - 4 }, face: 1, sit: 0 },
+      { kind: "coffee", at: { x: 44, y: sy }, face: 1, sit: 0 }, { kind: "water", at: { x: 83, y: sy }, face: 1, sit: 0 },
+      { kind: "sofa", at: { x: 119, y: loungeY + 36 }, face: 1, sit: 16 }, { kind: "sofa", at: { x: 143, y: loungeY + 36 }, face: 1, sit: 16 },
+      { kind: "cabinet", at: { x: 187, y: sy }, face: -1, sit: 0 },
+      { kind: "window", at: { x: 150, y: top - 4 }, face: 1, sit: 0 }, { kind: "window", at: { x: 170, y: top - 4 }, face: 1, sit: 0 },
     ],
   };
   cache.set(key, g); return g;

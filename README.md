@@ -33,6 +33,9 @@ cargo build
 - `crates/statusline`: envuelve tu `statusLine`; reporta límites de uso y contexto y deja tu línea intacta.
 - `crates/hook`: binario mínimo que Claude Code ejecuta en cada evento y reenvía al servidor.
 
+## Arte
+Sprites del pack [Pixel Office de 2dPig](https://2dpig.itch.io/pixel-office) (CC0), en `ui/public/art/pixel-office/`. Gracias, 2dPig.
+
 ## Capturas
 ![Lanzar agente](docs/img/lanzar-agente.png)
 ![Uso y contexto](docs/img/uso-contexto.png)

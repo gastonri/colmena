@@ -1,5 +1,6 @@
-// Arte procedural de reemplazo. Un pack externo se integra reimplementando estas funciones;
-// nada fuera de art.ts / draw.ts sabe cómo se dibuja algo.
+// Arte: sprites del pack "Pixel Office" (sprites.ts) si cargaron; si no, arte procedural de respaldo.
+// Nada fuera de art.ts / draw.ts sabe cómo se dibuja algo.
+import { drawSprite, PAL, sheetReady, SPR } from "./sprites";
 export const TILE = 16;
 export const SPRITE_W = 10, SPRITE_SCALE = 3, BODY_ROWS = 10, LEG_ROWS = 6;
 export const BODY_H = (BODY_ROWS + LEG_ROWS) * SPRITE_SCALE;      // 48 px de pies a cabeza
@@ -40,8 +41,26 @@ export function look(sessionId: string) {
 
 export interface BodyOpts { torso: Torso; legs?: Legs; shirt: string; id: string; face: 1 | -1; showLegs: boolean }
 
+/** Personaje del pack: una sola pose por persona, así que el movimiento se sugiere con rebote, inclinación y espejo. */
+function drawPerson(ctx: CanvasRenderingContext2D, cx: number, top: number, o: BodyOpts) {
+  const s = SPR.people[hash(o.id) % SPR.people.length]!, S = 2;
+  const feet = Math.round(top + BODY_H), w = s.w * S;
+  if (o.showLegs) {                                                   // sombra del color de la cuenta: quién es de quién
+    ctx.fillStyle = o.shirt; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.ellipse(Math.round(cx), feet - 1, 11, 3.5, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  const dy = o.torso === "typeB" ? 1 : o.torso === "wave" ? -2 : o.torso === "sleep" ? 4 : 0;
+  const rows = o.showLegs ? s.h : Math.round(s.h * 0.62);              // sentado: las piernas quedan detrás del escritorio
+  ctx.save();
+  ctx.translate(Math.round(cx), feet);
+  if (o.legs === "walkA") ctx.rotate(0.06); else if (o.legs === "walkB") ctx.rotate(-0.06);   // paso: balanceo sobre los pies
+  if (o.face === -1) ctx.scale(-1, 1);
+  drawSprite(ctx, { ...s, h: rows }, -w / 2, -s.h * S + dy, S);       // alineado por los pies
+  ctx.restore();
+}
+
 /** `cx`: centro horizontal; `top`: borde superior de la cabeza. */
 export function drawBody(ctx: CanvasRenderingContext2D, cx: number, top: number, o: BodyOpts) {
+  if (sheetReady()) return drawPerson(ctx, cx, top, o);
   const { hair, skin } = look(o.id);
   const pal: Record<string, string> = { H: hair, S: skin, B: o.shirt, A: skin, E: "#111", D: "#111", P: "#2d3347", K: "#15161c" };
   const rows = o.torso === "sleep" ? SLEEP : TORSO[o.torso];
@@ -63,11 +82,21 @@ export function drawBody(ctx: CanvasRenderingContext2D, cx: number, top: number,
 
 export type DeskScreen = "off" | "dim" | "code" | "term" | "read" | "web" | "alert";
 export function drawDesk(ctx: CanvasRenderingContext2D, x: number, y: number, screen: DeskScreen, accent: string, t: number) {
-  ctx.fillStyle = "#5a4630"; ctx.fillRect(x, y, 56, 18);
-  ctx.fillStyle = "#6e5639"; ctx.fillRect(x, y, 56, 3);
-  ctx.fillStyle = "#3d2f20"; ctx.fillRect(x + 2, y + 18, 4, 10); ctx.fillRect(x + 50, y + 18, 4, 10);
-  ctx.fillStyle = "#23252d"; ctx.fillRect(x + 18, y - 14, 20, 14);
-  const sx = x + 20, sy = y - 12;
+  let sx: number, sy: number;
+  if (sheetReady()) {
+    drawSprite(ctx, SPR.desk, x + 2, y - 2, 2);                       // 52x32
+    ctx.fillStyle = accent; ctx.fillRect(x + 8, y + 24, 40, 2);       // cinta con el color de la cuenta
+    ctx.fillStyle = PAL.steel; ctx.fillRect(x + 25, y + 8, 6, 3);     // pie del monitor
+    ctx.fillStyle = PAL.slate; ctx.fillRect(x + 17, y - 8, 22, 16);   // marco
+    ctx.fillStyle = PAL.mist; ctx.fillRect(x + 17, y - 8, 22, 1);
+    sx = x + 20; sy = y - 5;
+  } else {
+    ctx.fillStyle = "#5a4630"; ctx.fillRect(x, y, 56, 18);
+    ctx.fillStyle = "#6e5639"; ctx.fillRect(x, y, 56, 3);
+    ctx.fillStyle = "#3d2f20"; ctx.fillRect(x + 2, y + 18, 4, 10); ctx.fillRect(x + 50, y + 18, 4, 10);
+    ctx.fillStyle = "#23252d"; ctx.fillRect(x + 18, y - 14, 20, 14);
+    sx = x + 20; sy = y - 12;
+  }
   ctx.fillStyle = screen === "off" ? "#0e0f13" : screen === "dim" ? "#2c3a48" : screen === "term" ? "#0b0f0b" : screen === "alert" ? (Math.floor(t / 300) % 2 ? "#a83232" : "#5c1c1c") : screen === "read" ? "#2c3a48" : "#16202b";
   ctx.fillRect(sx, sy, 16, 10);
   const scroll = Math.floor(t / 140);

@@ -1,7 +1,7 @@
 import { clockFromHour, nightAlpha, skyColor } from "./ambient";
 import { isThinking, poseFor, screenFor, urgency } from "./activity";
 import { BODY_H, drawBody, drawBubble, drawDesk, shade, TILE } from "./art";
-import { drawCabinet, drawCat, drawCoffee, drawConfetti, drawFloor, drawPlant, drawSofaBack, drawSofaFront, drawWall, drawWhiteboard, drawWater, drawZ } from "./draw";
+import { drawCabinet, drawCat, drawCoffee, drawConfetti, drawFloor, drawSofaBack, drawSofaFront, drawWall, drawWhiteboard, drawWater, drawZ } from "./draw";
 import { geomOf, seatLocal } from "./geom";
 import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
 import { Sim, type Actor } from "./sim";
@@ -38,9 +38,12 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
 
   drawFloor(ctx, w, h, col);
   drawWall(ctx, w, col, skyColor(hour), g.windows, clockFromHour(hour), g.clock.x, g.clock.y);
-  drawWhiteboard(ctx, 66, 5, mine.filter((a) => a.status === "working").length);
-  ctx.fillStyle = "#fff"; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  ctx.fillText(r.account.id === UNKNOWN ? "sin cuenta" : r.account.name, 8, 14);
+  drawWhiteboard(ctx, 100, 5, mine.filter((a) => a.status === "working").length);
+  const title = r.account.id === UNKNOWN ? "sin cuenta" : r.account.name;
+  ctx.font = `bold 11px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const tw = Math.min(90, Math.ceil(ctx.measureText(title).width));
+  ctx.fillStyle = col; ctx.fillRect(4, 8, tw + 10, 16);                              // placa con el color de la cuenta
+  ctx.fillStyle = "#fff"; ctx.fillText(title, 9, 16.5, 88);
 
   // 1) puestos: cuerpo sentado (si hay) y escritorio encima, que le tapa las piernas
   for (const seat of r.seats) {
@@ -61,7 +64,7 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
   // 2) lounge: mobiliario, y quien está en el sillón queda entre el respaldo y el frente
   const f = g.furniture;
   const coffeeBusy = actors.some((a) => a.mode === "poi" && a.poi !== null && g.pois[a.poi]?.kind === "coffee");
-  drawSofaBack(ctx, f.sofaBack); drawCoffee(ctx, f.coffee, coffeeBusy, t); drawWater(ctx, f.water, t); drawCabinet(ctx, f.cabinet); drawPlant(ctx, f.plant, t);
+  drawSofaBack(ctx, f.sofaBack); drawCoffee(ctx, f.coffee, coffeeBusy, t); drawWater(ctx, f.water, t); drawCabinet(ctx, f.cabinet);
   for (const a of actors) if (a.at === "poi" && a.sit > 0) drawBodyAt(ctx, a, col, "idle", t);
   drawSofaFront(ctx, f.sofaFront);
 
@@ -86,8 +89,10 @@ function contextBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
-  ctx.fillStyle = "#cfd3dc"; ctx.font = `10px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
-  ctx.fillText(text.length > 11 ? text.slice(0, 10) + "…" : text, x, y);
+  const s = text.length > 11 ? text.slice(0, 10) + "…" : text;
+  ctx.font = `bold 10px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = "#1a1c2c"; ctx.strokeText(s, x, y);   // contorno: se lee sobre cualquier fondo
+  ctx.fillStyle = "#f4f4f4"; ctx.fillText(s, x, y);
 }
 
 const topOf = (a: Actor) => a.y - BODY_H + a.sit * a.sitDepth;
