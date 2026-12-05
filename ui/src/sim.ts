@@ -2,7 +2,7 @@
 // Sin DOM y con tiempo inyectado: determinista y testeable.
 import { geomOf, seatLocal, type Geom, type Poi } from "./geom";
 import type { Office, Room } from "./layout";
-import { findPath, type Pt } from "./nav";
+import { cellOf, findPath, type Pt } from "./nav";
 import type { Agent, Status } from "./types";
 
 export type Mode = "entering" | "walk" | "sitting" | "seated" | "standing" | "poi" | "exiting";
@@ -10,8 +10,8 @@ type Goal = { k: "seat" } | { k: "poi"; i: number } | { k: "exit" };
 
 export const SPEED = 58, SIT_RATE = 3.2;
 const BREAK_AFTER: [number, number] = [18000, 45000];
-const POI_DUR: Record<string, [number, number]> = { coffee: [6000, 11000], water: [4000, 7000], sofa: [12000, 25000], window: [6000, 12000], cabinet: [4000, 8000] };
-const WEIGHT: Record<string, number> = { coffee: 3, water: 2, sofa: 2, window: 2 };
+const POI_DUR: Record<string, [number, number]> = { coffee: [6000, 11000], water: [4000, 7000], sofa: [12000, 25000], window: [6000, 12000], cabinet: [4000, 8000], meeting: [14000, 28000], bath: [5000, 9000] };
+const WEIGHT: Record<string, number> = { coffee: 3, water: 2, sofa: 2, window: 2, meeting: 2, bath: 1 };
 
 export interface Actor {
   id: string; roomId: string; x: number; y: number; face: 1 | -1; mode: Mode; path: Pt[]; goal: Goal | null;
@@ -171,14 +171,17 @@ export class Sim {
   private stepPet(room: Room, now: number, dt: number) {
     const g = geomOf(room), id = room.account.id;
     let p = this.pets.get(id);
-    if (!p) { p = { roomId: id, x: g.w - 40, y: g.h - 14, face: -1, path: [], restUntil: now + 2000, walk: 0 }; this.pets.set(id, p); }
+    if (!p) { p = { roomId: id, x: g.door.x + (g.door.x < g.w / 2 ? 24 : -24), y: g.door.y, face: -1, path: [], restUntil: now + 2000, walk: 0 }; this.pets.set(id, p); }
     if (p.path.length) {
       p.walk += dt * 7;
       if (this.step(p, p.path[0]!, 30 * dt)) p.path.shift();
       if (!p.path.length) p.restUntil = now + 4000 + this.rng() * 12000;
     } else if (now >= p.restUntil) {
-      const t = { x: 12 + this.rng() * (g.w - 24), y: g.loungeY + 34 + this.rng() * (g.h - g.loungeY - 46) };
-      p.path = findPath(g.grid, p, t) ?? [];
+      for (let k = 0; k < 12; k++) {                                     // un punto cualquiera de la oficina que no esté bloqueado
+        const t = { x: 12 + this.rng() * (g.w - 24), y: 12 + this.rng() * (g.h - 24) }, c = cellOf(t);
+        if (!g.grid.blocked[c.cy * g.grid.w + c.cx]) { p.path = findPath(g.grid, p, t) ?? []; break; }
+      }
+      if (!p.path.length) p.restUntil = now + 2000;
     }
   }
 }

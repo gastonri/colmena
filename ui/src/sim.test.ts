@@ -27,7 +27,8 @@ describe("Sim", () => {
     const a = sim.actors.get("a")!;
     expect(a.mode).toBe("entering");
     const room = world(agents).rooms.find((r) => r.account.id === "trabajo")!;
-    expect(a.y).toBeGreaterThan(geomOf(room).h);                       // arranca afuera, bajo la puerta
+    const g0 = geomOf(room);
+    expect(a.x < 0 || a.x > g0.w).toBe(true);                          // arranca afuera, junto a la entrada
     run(sim, agents, 0, 20);
     expect(sim.actors.get("a")!.mode).toBe("seated");
     expect(sim.actors.get("a")!.at).toBe("desk");
@@ -47,7 +48,7 @@ describe("Sim", () => {
   });
 
   it("libre por un rato: se levanta a un descanso, y al volver el trabajo regresa al escritorio", () => {
-    const sim = new Sim(seq(0.9, 0.1)), agents = [ag("a", "personal", "working")];
+    const sim = new Sim(seq(0.9)), agents = [ag("a", "personal", "working")];   // 0.9: nunca "se duerme" (< 0.25), siempre elige descanso
     let t = run(sim, agents, 0, 12);
     expect(sim.actors.get("a")!.mode).toBe("seated");
     agents[0] = ag("a", "personal", "idle");
@@ -59,6 +60,20 @@ describe("Sim", () => {
     const a = sim.actors.get("a")!;
     expect([a.mode, a.at]).toEqual(["seated", "desk"]);
     expect(a.poi).toBeNull();                                           // liberó el punto de interés
+  });
+
+  it("a lo largo del tiempo van a la cocina, se sientan a reuniones y entran al baño (y vuelven)", () => {
+    const visited = new Set<string>();
+    for (const seed0 of [1, 2, 3, 99, 12345]) {                          // varias semillas: el azar de una sola puede no pasar por todos
+      let seed = seed0;
+      const lcg = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+      const sim = new Sim(lcg), agents = ["a", "b", "c", "d"].map((id) => ag(id, "personal", "idle"));
+      const g = geomOf(world(agents).rooms.find((r) => r.account.id === "personal")!);
+      run(sim, agents, 0, 600, () => {
+        for (const x of sim.actors.values()) if (x.mode === "poi" && x.poi !== null) visited.add(g.pois[x.poi]!.kind);
+      });
+    }
+    for (const k of ["coffee", "meeting", "bath"]) expect(visited.has(k as never), `nunca fue a ${k}: ${[...visited]}`).toBe(true);
   });
 
   it("dos agentes nunca ocupan el mismo punto de interés", () => {

@@ -1,7 +1,7 @@
 import { clockFromHour, nightAlpha, skyColor } from "./ambient";
 import { isThinking, poseFor, screenFor, urgency } from "./activity";
 import { BODY_H, drawBody, drawBubble, drawDesk, shade, TILE } from "./art";
-import { drawCabinet, drawCat, drawCoffee, drawConfetti, drawFloor, drawSofaBack, drawSofaFront, drawWall, drawWhiteboard, drawWater, drawZ } from "./draw";
+import { drawBathDoor, drawCabinet, drawCat, drawCoffee, drawConfetti, drawEntrance, drawFloor, drawSofaBack, drawSofaFront, drawTable, drawWall, drawWalls, drawWhiteboard, drawWater, drawZ, drawZoneFloor } from "./draw";
 import { geomOf, seatLocal } from "./geom";
 import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
 import { Sim, type Actor } from "./sim";
@@ -32,18 +32,30 @@ export function render(ctx: CanvasRenderingContext2D, st: State, sim: Sim, w: nu
 }
 
 function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents: Agent[], sim: Sim, st: State, t: number, now: number, hour: number) {
-  const g = geomOf(r), col = r.account.color, w = g.w, h = g.h;
+  const g = geomOf(r), col = r.account.color;
   const actors = [...sim.actors.values()].filter((a) => a.roomId === r.account.id);
   const mine = agents.filter((a) => office.roomOf.get(a.session_id) === r);
+  const inBath = (a: Actor) => a.mode === "poi" && a.poi !== null && g.pois[a.poi]?.kind === "bath";   // dentro del baño no se ve
 
-  drawFloor(ctx, w, h, col);
-  drawWall(ctx, w, col, skyColor(hour), g.windows, clockFromHour(hour), g.clock.x, g.clock.y);
-  drawWhiteboard(ctx, 100, 5, mine.filter((a) => a.status === "working").length);
+  // 0) zonas: piso y fachada (pared con ventana). Fuera de la silueta no se dibuja nada.
+  for (const z of g.zones) {
+    const q = z.rect;
+    ctx.save(); ctx.translate(q.x, q.y);
+    if (z.kind === "desks") drawFloor(ctx, q.w, q.h, col); else drawZoneFloor(ctx, z.kind, q.w, q.h, z.facade ? 32 : 0);
+    if (z.facade) {
+      const wins = g.windows.filter((m) => m.x >= q.x && m.x < q.x + q.w && m.y >= q.y && m.y < q.y + 32).map((m) => ({ ...m, x: m.x - q.x, y: m.y - q.y }));
+      drawWall(ctx, q.w, col, skyColor(hour), wins, z.kind === "desks" ? clockFromHour(hour) : "", g.clock.x - q.x, g.clock.y - q.y);
+    }
+    ctx.restore();
+  }
+  drawWalls(ctx, g.walls);
+  drawEntrance(ctx, g.entrance, col);
+  drawWhiteboard(ctx, g.board.x, g.board.y, mine.filter((a) => a.status === "working").length);
   const title = r.account.id === UNKNOWN ? "sin cuenta" : r.account.name;
   ctx.font = `bold 11px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
   const tw = Math.min(90, Math.ceil(ctx.measureText(title).width));
-  ctx.fillStyle = col; ctx.fillRect(4, 8, tw + 10, 16);                              // placa con el color de la cuenta
-  ctx.fillStyle = "#fff"; ctx.fillText(title, 9, 16.5, 88);
+  ctx.fillStyle = col; ctx.fillRect(g.plate.x, g.plate.y, tw + 10, 16);                // placa con el color de la cuenta
+  ctx.fillStyle = "#fff"; ctx.fillText(title, g.plate.x + 5, g.plate.y + 8.5, 88);
 
   // 1) puestos: cuerpo sentado (si hay) y escritorio encima, que le tapa las piernas
   for (const seat of r.seats) {
@@ -61,15 +73,20 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
     }
   }
 
-  // 2) lounge: mobiliario, y quien está en el sillón queda entre el respaldo y el frente
-  const f = g.furniture;
+  // 2) muebles. Sillón y mesa de reuniones se dibujan en dos pasadas: quien se sienta queda "dentro" (entre el respaldo y el frente)
   const coffeeBusy = actors.some((a) => a.mode === "poi" && a.poi !== null && g.pois[a.poi]?.kind === "coffee");
-  drawSofaBack(ctx, f.sofaBack); drawCoffee(ctx, f.coffee, coffeeBusy, t); drawWater(ctx, f.water, t); drawCabinet(ctx, f.cabinet);
+  for (const it of g.items) {
+    if (it.kind === "coffee") drawCoffee(ctx, it.rect, coffeeBusy, t);
+    else if (it.kind === "water") drawWater(ctx, it.rect, t);
+    else if (it.kind === "cabinet") drawCabinet(ctx, it.rect);
+    else if (it.kind === "sofa") drawSofaBack(ctx, it.rect);
+    else if (it.kind === "bathdoor") drawBathDoor(ctx, it.rect);
+  }
   for (const a of actors) if (a.at === "poi" && a.sit > 0) drawBodyAt(ctx, a, col, "idle", t);
-  drawSofaFront(ctx, f.sofaFront);
+  for (const it of g.items) { if (it.kind === "sofa") drawSofaFront(ctx, it.rect); else if (it.kind === "table") drawTable(ctx, it.rect); }
 
   // 3) los que caminan o están de pie, de atrás hacia adelante
-  const standing = actors.filter((a) => !(a.at && a.sit > 0));
+  const standing = actors.filter((a) => !(a.at && a.sit > 0) && !inBath(a));
   const pet = sim.pets.get(r.account.id);
   type Drawable = { y: number; draw: () => void };
   const list: Drawable[] = standing.map((a) => ({ y: a.y, draw: () => drawBodyAt(ctx, a, col, "idle", t) }));
@@ -77,10 +94,10 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
   list.sort((p, q) => p.y - q.y).forEach((d) => d.draw());
 
   // 4) efectos y burbujas, siempre por encima
-  for (const a of actors) effects(ctx, a, t, now);
+  for (const a of actors) if (!inBath(a)) effects(ctx, a, t, now);
 
-  const dark = nightAlpha(hour) + (actors.length === 0 ? 0.16 : 0);             // sala vacía: luces bajas
-  if (dark > 0) { ctx.fillStyle = `rgba(8,12,38,${Math.min(0.62, dark)})`; ctx.fillRect(0, 0, w, h); }
+  const dark = nightAlpha(hour) + (actors.length === 0 ? 0.16 : 0);             // oficina vacía: luces bajas
+  if (dark > 0) { ctx.fillStyle = `rgba(8,12,38,${Math.min(0.62, dark)})`; for (const z of g.zones) ctx.fillRect(z.rect.x, z.rect.y, z.rect.w, z.rect.h); }
 }
 
 function contextBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, usedPct: number) {

@@ -10,8 +10,10 @@ export function drawWall(ctx: CanvasRenderingContext2D, w: number, color: string
     ctx.fillStyle = PAL.slate; ctx.fillRect(0, 0, w, 4);
     ctx.fillStyle = color; ctx.fillRect(0, 28, w, 4);                // zócalo con el color de la cuenta
     for (const r of windows) drawSpriteFit(ctx, SPR.window, r.x, r.y, r.w, r.h);
-    ctx.fillStyle = PAL.ink; ctx.fillRect(cx - 17, cy - 7, 34, 14);
-    ctx.fillStyle = "#ff5d6c"; ctx.font = "bold 11px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock, cx, cy + 1);
+    if (clock) {
+      ctx.fillStyle = PAL.ink; ctx.fillRect(cx - 17, cy - 7, 34, 14);
+      ctx.fillStyle = "#ff5d6c"; ctx.font = "bold 11px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock, cx, cy + 1);
+    }
     return;
   }
   ctx.fillStyle = shade(color, 0.55); ctx.fillRect(0, 0, w, 32);
@@ -21,6 +23,7 @@ export function drawWall(ctx: CanvasRenderingContext2D, w: number, color: string
     ctx.fillStyle = sky; ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = "#e8e4d8"; ctx.fillRect(r.x + r.w / 2 - 1, r.y, 2, r.h); ctx.fillRect(r.x, r.y + r.h / 2 - 1, r.w, 2);
   }
+  if (!clock) return;
   ctx.fillStyle = "#e8e4d8"; ctx.fillRect(cx - 17, cy - 7, 34, 14);
   ctx.fillStyle = "#111"; ctx.font = "bold 10px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock, cx, cy + 1);
 }
@@ -156,4 +159,42 @@ export function drawConfetti(ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.fillRect(x + Math.cos(a) * v * p * 1.6, y - 10 + Math.sin(a) * v * p * 0.6 + 40 * p * p, 3, 3);
   }
   ctx.globalAlpha = 1;
+}
+
+/** Piso de las zonas que no son el sector de escritorios. `y0`: dónde empieza (32 si hay franja de fachada). */
+export function drawZoneFloor(ctx: CanvasRenderingContext2D, kind: "kitchen" | "meeting" | "bath" | "desks", w: number, h: number, y0: number) {
+  const [a, b] = kind === "kitchen" ? ["#f4f4f4", "#dce6ee"] : kind === "meeting" ? ["#34549a", "#2f4a86"] : ["#bfe6f5", "#a8d6ec"];
+  const T = kind === "bath" ? 8 : 16;
+  for (let y = y0; y < h; y += T) for (let x = 0; x < w; x += T) {
+    ctx.fillStyle = ((x / T) + (y / T)) % 2 ? a : b; ctx.fillRect(x, y, Math.min(T, w - x), Math.min(T, h - y));
+  }
+  if (kind === "meeting") { ctx.strokeStyle = "#566c86"; ctx.lineWidth = 1; ctx.strokeRect(4.5, y0 + 4.5, w - 9, h - y0 - 9); }   // alfombra con borde
+}
+
+/** Tabiques entre zonas (los huecos de puerta no se dibujan). */
+export function drawWalls(ctx: CanvasRenderingContext2D, walls: Rect[]) {
+  for (const r of walls) {
+    ctx.fillStyle = sheetReady() ? PAL.slate : "#4a4f5c"; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = sheetReady() ? PAL.mist : "#7d8696"; if (r.w > r.h) ctx.fillRect(r.x, r.y, r.w, 1); else ctx.fillRect(r.x, r.y, 1, r.h);
+  }
+}
+
+/** Mesa de reuniones: se dibuja DESPUÉS de quienes se sientan detrás, para taparles las piernas. */
+export function drawTable(ctx: CanvasRenderingContext2D, r: Rect) {
+  if (sheetReady()) { drawSprite(ctx, SPR.table, r.x, r.y, 2); return; }
+  ctx.fillStyle = "#5a4630"; ctx.fillRect(r.x, r.y, r.w, 20); ctx.fillStyle = "#3d2f20"; ctx.fillRect(r.x + 4, r.y + 20, 5, 12); ctx.fillRect(r.x + r.w - 9, r.y + 20, 5, 12);
+}
+
+/** Puerta de baño con su cartelito. */
+export function drawBathDoor(ctx: CanvasRenderingContext2D, r: Rect) {
+  if (sheetReady()) drawSprite(ctx, SPR.door, r.x, r.y, 1);
+  else { ctx.fillStyle = "#3b5d9a"; ctx.fillRect(r.x, r.y, r.w, r.h); }
+  ctx.fillStyle = PAL.white; ctx.fillRect(r.x + 3, r.y + 3, 10, 7);
+  ctx.fillStyle = PAL.ink; ctx.font = "bold 6px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("WC", r.x + 8, r.y + 7);
+}
+
+/** Marca de la entrada: una puerta en el borde de la oficina, con el color de la cuenta. */
+export function drawEntrance(ctx: CanvasRenderingContext2D, r: Rect, color: string) {
+  ctx.fillStyle = "#1a1c2c"; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r.w, 2);
 }

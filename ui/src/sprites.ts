@@ -7,6 +7,8 @@ const r = (x: number, y: number, w: number, h: number): SpriteRect => ({ x, y, w
 export const SPR = {
   people: [r(2, 105, 15, 23), r(19, 104, 19, 24), r(40, 107, 13, 21), r(3, 132, 17, 23), r(22, 132, 17, 23)],
   desk: r(85, 47, 26, 16),
+  table: r(115, 47, 40, 16),
+  door: r(98, 120, 16, 31),
   sofaBlue: r(120, 83, 33, 16),
   plant: r(170, 65, 14, 19),
   window: r(59, 96, 26, 21),
