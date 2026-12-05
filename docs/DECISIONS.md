@@ -31,6 +31,7 @@
 | 27 | Backlog de 256 KB por terminal, enviado bajo el mismo candado que se suscribe | Quien se conecta tarde (o recarga) ve el historial sin huecos |
 | 28 | CI en tres sistemas operativos desde temprano | Es la única forma de validar macOS y Windows sin acceso a esas máquinas; ya encontró un bug real |
 | 29 | Nombre del agente = `/rename` > nombre de agente > título automático > carpeta > id corto, leído del transcript (`custom-title`, `agent-name`, `ai-title`); un transcript borrado pasa la sesión a `ended` | Los UUID no dicen nada; Claude no emite `SessionEnd` al borrar una sesión |
+| 30 | Autocompletado de carpetas al lanzar: `GET /api/dirs` (con token) lista solo nombres de subcarpetas, sin archivos; carpetas ocultas solo si se escribe un `.`; `~` se expande en el servidor | Evita escribir rutas a mano. No amplía el alcance: el mismo token ya permite lanzar en cualquier carpeta |
 
 ## Lecciones técnicas
 - **El CI en macOS y Windows encontró un bug que Linux no veía**: comparar una ruta inexistente contra una normalizada falla por `/var` → `/private/var` (macOS) y el prefijo `\\?\` (Windows). `real()` ahora normaliza el ancestro existente más largo.

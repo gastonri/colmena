@@ -27,6 +27,12 @@
   #lform{display:none;margin:6px 0;padding:8px;border:1px solid #2f3544;border-radius:4px;background:#181b24}
   #lform.open{display:block}
   #lform select,#lform input{width:100%;box-sizing:border-box;margin:3px 0 6px;padding:5px;background:#0e0f13;color:inherit;border:1px solid #2f3544;border-radius:3px;font:inherit}
+  #l-wrap{position:relative}
+  #l-sug{position:absolute;left:0;right:0;top:100%;margin-top:-4px;max-height:220px;overflow-y:auto;background:#0e0f13;border:1px solid #2f3544;border-radius:3px;z-index:5;box-shadow:0 6px 16px #000a}
+  #l-sug div{padding:4px 8px;cursor:pointer;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #l-sug div:hover,#l-sug div.act{background:#232838}
+  #l-sug .up,#l-sug .recent{color:#9aa3b5}
+  #l-sug .dir::before{content:"\1F4C1  "}
   #lform .row{display:flex;gap:6px}
   #lform button{padding:5px 10px;background:#2b6cb0;color:#fff;border:0;border-radius:3px;font:inherit;cursor:pointer}
   #lform button.sec{background:#2f3544}
@@ -47,8 +53,7 @@
 <body><div id="app"><div id="side"><h1>COLMENA</h1>
 <button id="launch">+ Lanzar agente</button>
 <div id="lform"><label>Cuenta<select id="l-acc"></select></label>
-<label>Carpeta del proyecto<input id="l-cwd" list="l-recent" placeholder="/Users/vos/proyecto" autocomplete="off" spellcheck="false"></label>
-<datalist id="l-recent"></datalist>
+<label>Carpeta del proyecto<div id="l-wrap"><input id="l-cwd" placeholder="Escribí o elegí una carpeta" autocomplete="off" spellcheck="false"><div id="l-sug" hidden></div></div></label>
 <div class="row"><button id="l-go">Lanzar</button><button id="l-cancel" class="sec">Cancelar</button></div><div id="lerr"></div></div><div id="list"></div>
 <div id="cfg"><label><input type="checkbox" id="cfg-sound"> Sonido de avisos</label>
 <label><input type="checkbox" id="cfg-desktop"> Notificaciones del sistema</label>

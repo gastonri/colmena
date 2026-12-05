@@ -1,3 +1,4 @@
+pub mod dirs;
 pub mod terminal;
 
 use axum::{
@@ -146,6 +147,15 @@ async fn setup_post(State(app): State<Shared>, h: HeaderMap, Json(r): Json<Setup
         Ok(installer::Outcome::Unchanged) => Ok(Json(serde_json::json!({"result": "unchanged"}))),
         Err(e) => Err((StatusCode::CONFLICT, e.to_string())),
     }
+}
+
+#[derive(serde::Deserialize)]
+struct DirsQuery { #[serde(default)] path: String, #[serde(default)] hidden: bool }
+
+/// Subcarpetas de una ruta, para el autocompletado del formulario de lanzar.
+async fn dirs_list(State(app): State<Shared>, h: HeaderMap, axum::extract::Query(q): axum::extract::Query<DirsQuery>) -> Result<Json<dirs::Listing>, (StatusCode, String)> {
+    if !authorized(&app, &h) { return Err((StatusCode::UNAUTHORIZED, "sin token".into())); }
+    dirs::list_dirs(&q.path, &dirs::home_dir(), q.hidden).map(Json).map_err(|e| (StatusCode::BAD_REQUEST, e))
 }
 
 #[derive(serde::Deserialize)]
@@ -346,6 +356,7 @@ fn api(app: Shared) -> Router {
         .route("/ws", get(ws))
         .route("/api/setup", get(setup_get).post(setup_post))
         .route("/api/launch", post(launch))
+        .route("/api/dirs", get(dirs_list))
         .route("/api/terminals", get(terminals))
         .route("/api/terminals/{id}", axum::routing::delete(kill_terminal))
         .route("/term/{id}", get(term_ws))

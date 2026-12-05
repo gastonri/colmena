@@ -7,6 +7,7 @@ import { barColor, clampPct, limitText } from "./usageUi";
 import { Dock } from "./term";
 import { applySetup, confirmText, fetchSetup, type What } from "./setup";
 import { loadRecent, pushRecent, validateLaunch } from "./launch";
+import { apiDirs, buildSuggestions, type Suggestion } from "./dirs";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
 
@@ -105,10 +106,32 @@ function fillLaunchForm() {
   const prev = lacc.value;
   lacc.replaceChildren(...st.accounts.map((a) => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.name; return o; }));
   if (st.accounts.some((a) => a.id === prev)) lacc.value = prev;
-  document.getElementById("l-recent")!.replaceChildren(...loadRecent(store).map((d) => { const o = document.createElement("option"); o.value = d; return o; }));
 }
+// Autocompletado de carpetas: al escribir (o al enfocar) lista las subcarpetas; clic o Tab/Enter descienden.
+const lsug = document.getElementById("l-sug")!;
+let sugItems: Suggestion[] = [], sugAct = -1, sugSeq = 0, sugTimer: number | undefined;
+function renderSug() {
+  lsug.hidden = sugItems.length === 0;
+  lsug.replaceChildren(...sugItems.map((s, i) => {
+    const d = document.createElement("div"); d.className = `${s.kind}${i === sugAct ? " act" : ""}`; d.textContent = s.label; d.title = s.value;
+    d.addEventListener("mousedown", (e) => { e.preventDefault(); pickSug(i); });     // mousedown: no pierde el foco del input
+    return d;
+  }));
+  lsug.children[sugAct]?.scrollIntoView({ block: "nearest" });
+}
+async function refreshSug() {
+  const seq = ++sugSeq, text = lcwd.value;
+  const l = await apiDirs(token, text);
+  if (seq !== sugSeq) return;                                  // llegó una respuesta vieja
+  sugItems = l ? buildSuggestions(text, l, loadRecent(store)) : []; sugAct = -1; renderSug();
+}
+function pickSug(i: number) { const s = sugItems[i]; if (!s) return; lcwd.value = s.value; lcwd.focus(); void refreshSug(); }
+const closeSug = () => { sugSeq++; sugItems = []; sugAct = -1; renderSug(); };
+lcwd.addEventListener("input", () => { clearTimeout(sugTimer); sugTimer = window.setTimeout(() => void refreshSug(), 120); });
+lcwd.addEventListener("focus", () => void refreshSug());
+lcwd.addEventListener("blur", closeSug);
 document.getElementById("launch")!.addEventListener("click", () => { fillLaunchForm(); lform.classList.toggle("open"); lerr.textContent = ""; lcwd.focus(); });
-document.getElementById("l-cancel")!.addEventListener("click", () => lform.classList.remove("open"));
+document.getElementById("l-cancel")!.addEventListener("click", () => { closeSug(); lform.classList.remove("open"); });
 async function doLaunch() {
   const bad = validateLaunch(lacc.value, lcwd.value);
   if (bad) { lerr.textContent = bad; return; }
@@ -118,7 +141,14 @@ async function doLaunch() {
   pushRecent(store, lcwd.value); lerr.textContent = ""; lform.classList.remove("open");
 }
 document.getElementById("l-go")!.addEventListener("click", () => void doLaunch());
-lcwd.addEventListener("keydown", (e) => { if (e.key === "Enter") void doLaunch(); });
+lcwd.addEventListener("keydown", (e) => {
+  const open = sugItems.length > 0;
+  if (e.key === "ArrowDown" && open) { e.preventDefault(); sugAct = (sugAct + 1) % sugItems.length; renderSug(); }
+  else if (e.key === "ArrowUp" && open) { e.preventDefault(); sugAct = (sugAct - 1 + sugItems.length) % sugItems.length; renderSug(); }
+  else if (e.key === "Tab" && open) { e.preventDefault(); pickSug(sugAct >= 0 ? sugAct : 0); }
+  else if (e.key === "Escape" && open) { e.preventDefault(); closeSug(); }
+  else if (e.key === "Enter") { if (open && sugAct >= 0) { e.preventDefault(); pickSug(sugAct); } else void doLaunch(); }
+});
 void dock.restore();
 
 function connect(delay = 500) {
