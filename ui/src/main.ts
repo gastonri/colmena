@@ -5,6 +5,7 @@ import { murmurLevel, Sound } from "./sound";
 import { loadSettings, saveSettings } from "./settings";
 import { barColor, clampPct, limitText } from "./usageUi";
 import { Dock } from "./term";
+import { applySetup, confirmText, fetchSetup, type What } from "./setup";
 import { loadRecent, pushRecent, validateLaunch } from "./launch";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
@@ -145,3 +146,28 @@ function frame(t: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Panel de conexión (hooks / uso por cuenta)
+const cpanel = document.getElementById("conn-panel")!;
+async function renderConn() {
+  const rows = await fetchSetup(token);
+  cpanel.replaceChildren();
+  if (!rows.length) { cpanel.textContent = "Sin permiso o sin cuentas (abrí con la URL que lleva el token)."; return; }
+  for (const r of rows) {
+    const box = document.createElement("div"); box.className = "acc";
+    const h = document.createElement("b"); h.textContent = r.name || r.id; box.append(h);
+    for (const [what, label, on] of [["hooks", "Eventos (hooks)", r.hooks], ["usage", "Uso y contexto", r.usage]] as [What, string, boolean][]) {
+      const line = document.createElement("div"); const t = document.createElement("span"); t.textContent = `${label}: ${on ? "sí" : "no"}`;
+      const b = document.createElement("button"); b.textContent = on ? "Quitar" : "Instalar";
+      b.addEventListener("click", async () => {
+        if (!confirm(confirmText(r, what, !on))) return;
+        const e = await applySetup(token, r.id, what, !on);
+        if (e) alert(e);
+        void renderConn();
+      });
+      line.append(t, b); box.append(line);
+    }
+    cpanel.append(box);
+  }
+}
+document.getElementById("conn-btn")!.addEventListener("click", () => { cpanel.classList.toggle("open"); if (cpanel.classList.contains("open")) void renderConn(); });

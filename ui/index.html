@@ -17,6 +17,11 @@
   #cfg{margin-top:18px;padding-top:10px;border-top:1px solid #262a35;font-size:12px}
   #cfg label{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
   #cfg small{opacity:.55;display:block;margin:2px 0 0 22px}
+  #conn-btn{margin-top:8px;width:100%;padding:5px 8px;border:1px solid #2f3544;border-radius:4px;background:#1b1f29;color:inherit;font:inherit;cursor:pointer}
+  #conn-panel{display:none;margin-top:6px}#conn-panel.open{display:block}
+  #conn-panel .acc{margin:6px 0;padding:6px;border:1px solid #262a35;border-radius:4px}
+  #conn-panel .acc div{display:flex;justify-content:space-between;align-items:center;margin:3px 0}
+  #conn-panel button{padding:2px 8px;border:1px solid #2f3544;border-radius:4px;background:#1b1f29;color:inherit;font:inherit;cursor:pointer}
   #launch{margin:8px 0 4px;padding:6px 8px;border:1px solid #2f3544;border-radius:4px;background:#1b1f29;color:inherit;font:inherit;cursor:pointer;width:100%}
   #launch:hover{background:#232838}
   #lform{display:none;margin:6px 0;padding:8px;border:1px solid #2f3544;border-radius:4px;background:#181b24}
@@ -48,7 +53,8 @@
 <div id="cfg"><label><input type="checkbox" id="cfg-sound"> Sonido de avisos</label>
 <label><input type="checkbox" id="cfg-desktop"> Notificaciones del sistema</label>
 <label><input type="checkbox" id="cfg-ambient"> Ambiente (teclas y murmullo)</label>
-<small id="cfg-note"></small></div></div>
+<small id="cfg-note"></small>
+<button id="conn-btn" class="sec">Conexión con Claude Code…</button><div id="conn-panel"></div></div></div>
 <div id="main"><div id="stage"><canvas id="c"></canvas><div id="conn">conectando…</div></div>
 <div id="dock" hidden><div id="tabs"></div><div id="tbody"></div></div></div></div>
 <script type="module" src="/src/main.ts"></script></body></html>
