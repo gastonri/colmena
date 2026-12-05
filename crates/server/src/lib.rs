@@ -1,4 +1,5 @@
 pub mod dirs;
+pub mod live;
 pub mod terminal;
 
 use axum::{
@@ -43,7 +44,13 @@ pub struct App {
     pub hook_bin: PathBuf,
     pub statusline_bin: PathBuf,
     tx: broadcast::Sender<String>,
+    /// Procesos `claude` vivos, consultados como mucho cada `LIVE_EVERY` (ejecuta `ps` y `lsof`).
+    live: Mutex<LiveCache>,
 }
+
+const LIVE_EVERY: Duration = Duration::from_secs(10);
+#[derive(Default)]
+struct LiveCache { at: Option<std::time::Instant>, procs: Option<Vec<live::LiveProc>>, pinned: bool }
 
 impl App {
     pub fn new(token: String, home: PathBuf, accounts: Vec<Account>) -> Shared { Self::with_claude(token, home, accounts, "claude".into(), vec![]) }
@@ -52,8 +59,19 @@ impl App {
     }
     pub fn build(token: String, home: PathBuf, accounts: Vec<Account>, claude_bin: String, claude_args: Vec<String>, hook_bin: PathBuf, statusline_bin: PathBuf) -> Shared {
         Arc::new(App { token, home, accounts, store: Default::default(), usage: Default::default(), terminals: Default::default(),
-            claude_bin, claude_args, hook_bin, statusline_bin, tx: broadcast::channel(256).0 })
+            claude_bin, claude_args, hook_bin, statusline_bin, tx: broadcast::channel(256).0, live: Default::default() })
     }
+    /// Procesos `claude` vivos (`None` si no se pudo saber). En pruebas se fija con `pin_live`.
+    fn live_procs(&self) -> Option<Vec<live::LiveProc>> {
+        let mut c = self.live.lock().unwrap();
+        if !c.pinned && c.at.map_or(true, |t| t.elapsed() >= LIVE_EVERY) {
+            c.procs = live::detect();
+            c.at = Some(std::time::Instant::now());
+        }
+        c.procs.clone()
+    }
+    #[cfg(test)]
+    fn pin_live(&self, procs: Option<Vec<live::LiveProc>>) { *self.live.lock().unwrap() = LiveCache { at: None, procs, pinned: true }; }
     fn account_of(&self, config_dir: Option<&str>) -> Option<String> {
         account_for_config_dir(&self.accounts, config_dir.map(Path::new), &self.home).map(|a| a.id.clone())
     }
@@ -257,11 +275,16 @@ async fn ws_session(app: Shared, mut sock: WebSocket) {
     }
 }
 
-/// Respaldo sin hooks: mira los transcripts recientes de cada cuenta. Bloquea (I/O): llamar desde un hilo.
+/// Respaldo sin hooks: mira los transcripts de cada cuenta. Bloquea (I/O): llamar desde un hilo.
+/// Una sesión cuenta como abierta si hay un proceso `claude` vivo en su carpeta (aunque no escriba hace días) o,
+/// sin esa información, si su transcript se tocó dentro de `RECENT`.
 pub fn scan_transcripts(app: &App) {
-    const RECENT: u64 = 600; // solo sesiones tocadas en los últimos 10 min
+    const RECENT: u64 = 2 * 3600;   // sin proceso vivo conocido: sesiones tocadas en las últimas 2 h
+    const GRACE: u64 = 600;         // con procesos conocidos: una sesión sin proceso se da por cerrada tras 10 min quieta
     let now = SystemTime::now();
+    let live = app.live_procs();
     for acc in &app.accounts {
+        let alive = live.as_deref().map(|l| live_sessions(app, acc, l)).unwrap_or_default();
         let Ok(projects) = std::fs::read_dir(acc.projects_dir()) else { continue };
         for proj in projects.flatten().filter(|e| e.path().is_dir()) {
             let Ok(files) = std::fs::read_dir(proj.path()) else { continue };
@@ -270,7 +293,14 @@ pub fn scan_transcripts(app: &App) {
                 if p.extension().and_then(|e| e.to_str()) != Some("jsonl") { continue; }
                 let (Some(sid), Ok(meta)) = (p.file_stem().and_then(|s| s.to_str()), f.metadata()) else { continue };
                 let age = meta.modified().ok().and_then(|m| now.duration_since(m).ok()).unwrap_or(Duration::ZERO).as_secs();
-                if age > RECENT { continue; }
+                let is_alive = alive.contains(sid);
+                if !is_alive && age > RECENT { continue; }
+                if !is_alive && live.is_some() && age > GRACE {
+                    // Sabemos qué procesos hay y ninguno es esta sesión: se cerró.
+                    let gone = app.store.lock().unwrap().end_transcript(sid);
+                    if let Some(a) = gone { app.publish(&a); }
+                    continue;
+                }
                 let (cwd, title) = transcript_meta(&p);
                 let mut store = app.store.lock().unwrap();
                 let changed = store.observe_transcript(sid, &acc.id, age);
@@ -284,6 +314,25 @@ pub fn scan_transcripts(app: &App) {
     // Un transcript borrado nunca aparece en el recorrido: se detecta por ausencia.
     let gone = app.store.lock().unwrap().reap_missing(|t| Path::new(t).exists());
     for a in gone { app.publish(&a); }
+}
+
+/// Ids de sesión abiertas de una cuenta: por cada carpeta con N procesos `claude`, los N transcripts más recientes de esa carpeta.
+fn live_sessions(app: &App, acc: &Account, procs: &[live::LiveProc]) -> std::collections::HashSet<String> {
+    let mut per_cwd: std::collections::HashMap<&str, usize> = Default::default();
+    for p in procs.iter().filter(|p| app.account_of(p.config_dir.as_deref()).as_deref() == Some(acc.id.as_str())) {
+        *per_cwd.entry(p.cwd.as_str()).or_default() += 1;
+    }
+    let mut out = std::collections::HashSet::new();
+    for (cwd, n) in per_cwd {
+        let Ok(files) = std::fs::read_dir(acc.projects_dir().join(live::encode_project(cwd))) else { continue };
+        let mut v: Vec<(SystemTime, String)> = files.flatten()
+            .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("jsonl"))
+            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path().file_stem()?.to_str()?.to_string())))
+            .collect();
+        v.sort_by(|a, b| b.0.cmp(&a.0));
+        out.extend(v.into_iter().take(n).map(|(_, id)| id));
+    }
+    out
 }
 
 /// Carpeta de trabajo y nombre de la sesión según el transcript. Lee solo el principio (cwd) y el final
@@ -427,6 +476,7 @@ mod tests {
         }
         let accounts = colmena_core::account::discover(d.path());
         let app = App::new("t".into(), d.path().into(), accounts);
+        app.pin_live(None);   // sin consultar procesos reales: pruebas deterministas
         (d, app)
     }
 
@@ -474,6 +524,36 @@ mod tests {
         scan_transcripts(&a);
         let v = a.store.lock().unwrap().agents();
         assert_eq!((v[0].session_id.as_str(), v[0].account_id.as_deref()), ("sess1", Some("personal")));
+    }
+
+    #[test]
+    fn live_processes_keep_old_sessions_and_retire_dead_ones() {
+        use colmena_core::event::Status;
+        let (d, a) = app();
+        let cfg = d.path().join(".claude-personal");
+        let hours_ago = |f: &std::path::Path, h: u64| {
+            std::fs::File::options().write(true).open(f).unwrap().set_modified(SystemTime::now() - Duration::from_secs(h * 3600)).unwrap();
+        };
+        let mk = |cwd: &str, sid: &str, h: u64| {
+            let dir = cfg.join("projects").join(live::encode_project(cwd));
+            std::fs::create_dir_all(&dir).unwrap();
+            let f = dir.join(format!("{sid}.jsonl")); std::fs::write(&f, "{}").unwrap(); hours_ago(&f, h);
+        };
+        mk("/work/vieja", "abierta", 100);   // 4 días quieta, pero con proceso vivo
+        mk("/work/cerrada", "cerrada", 1);   // 1 h quieta y sin proceso
+        mk("/work/vieja", "otra", 200);      // más vieja que "abierta" en la misma carpeta: un solo proceso => solo la más reciente
+        // 1) sin información de procesos: ventana de 2 h
+        a.pin_live(None);
+        scan_transcripts(&a);
+        let ids = |a: &Shared| a.store.lock().unwrap().agents().into_iter().map(|x| (x.session_id, x.status)).collect::<Vec<_>>();
+        assert_eq!(ids(&a), vec![("cerrada".to_string(), Status::Idle)]);
+        // 2) con procesos conocidos: se adopta la abierta (aunque vieja) y la cerrada se retira
+        a.pin_live(Some(vec![live::LiveProc { cwd: "/work/vieja".into(), config_dir: Some(cfg.to_string_lossy().into()) }]));
+        scan_transcripts(&a);
+        let v = ids(&a);
+        assert!(v.contains(&("abierta".to_string(), Status::Idle)), "{v:?}");
+        assert!(v.contains(&("cerrada".to_string(), Status::Ended)), "{v:?}");
+        assert!(!v.iter().any(|(s, _)| s == "otra"), "{v:?}");
     }
 
     #[test]

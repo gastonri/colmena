@@ -28,6 +28,13 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
 - **statusLine validado** con Claude Code 2.1.337 (cuenta `colmena-test`, sin statusLine previo): llegan los límites 5h y 7d (porcentaje y reinicio) y el contexto por sesión, y se ven en el panel y bajo el escritorio. No se probó envolver un statusLine ya existente del usuario con Claude real (sí hay tests).
 - **No probado:** lanzar un `claude` real desde la oficina; Windows; `vaastvault-notes` nunca leído.
 
+## Pendiente: pasar a hooks en las cuentas reales
+Hoy las cuentas reales NO tienen hooks: Colmena adivina las sesiones por transcript y por procesos `claude` vivos
+(`crates/server/src/live.rs`, decisión 31). Es un sustituto. Lo correcto es `colmena-server install-hooks --account <id>`
+en `personal`, `brightwheel` y `rootstrap` (pide confirmación, deja backup y es reversible): da `SessionStart/End` exactos,
+estado en vivo (trabajando/esperando) y sin depender de `ps`/`lsof`. Limitación conocida de los hooks: tras reiniciar el servidor,
+una sesión inactiva reaparece recién con su próximo evento (el modo por procesos puede seguir como respaldo).
+
 ## Comandos útiles
 ```bash
 colmena-server status                      # por cuenta: hooks y uso instalados

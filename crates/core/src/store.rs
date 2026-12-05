@@ -99,6 +99,15 @@ impl Store {
         changed.then(|| a.clone())
     }
 
+    /// Sesión adivinada por transcript cuyo proceso ya no existe: pasa a `ended`. Los agentes con hooks no se tocan
+    /// (ellos avisan su `SessionEnd`).
+    pub fn end_transcript(&mut self, session_id: &str) -> Option<Agent> {
+        let a = self.agents.get_mut(session_id)?;
+        if a.source != Source::Transcript || a.status == Status::Ended { return None; }
+        a.status = Status::Ended; a.tool = None; a.last_event = "process_gone".into();
+        Some(a.clone())
+    }
+
     /// Sesiones cuyo transcript ya no existe (se borró desde Claude Code): pasan a `ended`
     /// para que salgan de la oficina. Claude no emite `SessionEnd` al borrar.
     pub fn reap_missing(&mut self, exists: impl Fn(&str) -> bool) -> Vec<Agent> {
@@ -185,6 +194,17 @@ mod tests {
         let r = s.reap_missing(|_| false);
         assert_eq!((r.len(), r[0].status), (1, Status::Ended));
         assert!(s.reap_missing(|_| false).is_empty()); // ya terminada, no se repite
+    }
+
+    #[test]
+    fn end_transcript_solo_afecta_a_los_adivinados() {
+        let mut s = Store::default();
+        s.observe_transcript("t", "personal", 100);
+        s.apply(ev("h", "personal", "SessionStart", None));
+        assert_eq!(s.end_transcript("t").unwrap().status, Status::Ended);
+        assert!(s.end_transcript("t").is_none());   // ya terminada
+        assert!(s.end_transcript("h").is_none());   // con hooks: la decide su SessionEnd
+        assert!(s.end_transcript("nadie").is_none());
     }
 
     #[test]

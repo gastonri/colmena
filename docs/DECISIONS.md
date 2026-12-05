@@ -32,6 +32,7 @@
 | 28 | CI en tres sistemas operativos desde temprano | Es la única forma de validar macOS y Windows sin acceso a esas máquinas; ya encontró un bug real |
 | 29 | Nombre del agente = `/rename` > nombre de agente > título automático > carpeta > id corto, leído del transcript (`custom-title`, `agent-name`, `ai-title`); un transcript borrado pasa la sesión a `ended` | Los UUID no dicen nada; Claude no emite `SessionEnd` al borrar una sesión |
 | 30 | Autocompletado de carpetas al lanzar: `GET /api/dirs` (con token) lista solo nombres de subcarpetas, sin archivos; carpetas ocultas solo si se escribe un `.`; `~` se expande en el servidor | Evita escribir rutas a mano. No amplía el alcance: el mismo token ya permite lanzar en cualquier carpeta |
+| 31 | Sin hooks, una sesión cuenta como abierta si hay un proceso `claude` vivo en su carpeta (`ps` + `lsof`, cada 10 s; `CLAUDE_CONFIG_DIR` del proceso da la cuenta); si no se pudo saber, rige la ventana de 2 h por transcript. Una sesión sin proceso y quieta 10 min se da por cerrada | Con hooks desaparece la adivinanza; esto es el sustituto mientras tanto. Solo macOS y Linux (en Windows queda la ventana de 2 h) |
 
 ## Lecciones técnicas
 - **El CI en macOS y Windows encontró un bug que Linux no veía**: comparar una ruta inexistente contra una normalizada falla por `/var` → `/private/var` (macOS) y el prefijo `\\?\` (Windows). `real()` ahora normaliza el ancestro existente más largo.
