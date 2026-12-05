@@ -26,7 +26,8 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
   - Un permiso guardado en `.claude/settings.local.json` del proyecto ("no volver a preguntar") evita el aviso: para pruebas de permisos usar una carpeta nueva.
   - Ojo con el alias `claude` del shell del usuario (pisado): usar la ruta `~/.local/bin/claude` y una Terminal real (no `!`, que corre sin TTY).
 - **statusLine validado** con Claude Code 2.1.337 (cuenta `colmena-test`, sin statusLine previo): llegan los límites 5h y 7d (porcentaje y reinicio) y el contexto por sesión, y se ven en el panel y bajo el escritorio. No se probó envolver un statusLine ya existente del usuario con Claude real (sí hay tests).
-- **No probado:** lanzar un `claude` real desde la oficina; Windows; `vaastvault-notes` nunca leído.
+- **Lanzar desde la oficina validado** con un `claude` real (Claude Code 2.1.337, cuenta `colmena-test`): la terminal embebida funciona y se puede escribir, la cuenta y la carpeta quedan fijadas, y el personaje aparece y cambia de estado.
+- **No probado:** Windows; `vaastvault-notes` nunca leído.
 
 ## Pendiente: pasar a hooks en las cuentas reales
 Hoy las cuentas reales NO tienen hooks: Colmena adivina las sesiones por transcript y por procesos `claude` vivos
