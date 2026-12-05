@@ -3,7 +3,7 @@
 <title>Colmena</title>
 <style>
   html,body{margin:0;height:100%;background:#14161c;color:#d8dbe3;font:13px ui-monospace,Menlo,monospace;overflow:hidden}
-  #app{display:flex;height:100%}
+  #app{display:flex;height:100%;overflow:hidden}
   #side{width:260px;flex:none;border-right:1px solid #262a35;overflow:auto;padding:10px;box-sizing:border-box}
   #side h1{font-size:14px;margin:0 0 8px;letter-spacing:.08em}
   .acc{margin:12px 0 4px;font-weight:bold;display:flex;align-items:center;gap:6px}
@@ -17,14 +17,38 @@
   #cfg{margin-top:18px;padding-top:10px;border-top:1px solid #262a35;font-size:12px}
   #cfg label{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
   #cfg small{opacity:.55;display:block;margin:2px 0 0 22px}
+  #launch{margin:8px 0 4px;padding:6px 8px;border:1px solid #2f3544;border-radius:4px;background:#1b1f29;color:inherit;font:inherit;cursor:pointer;width:100%}
+  #launch:hover{background:#232838}
+  #lform{display:none;margin:6px 0;padding:8px;border:1px solid #2f3544;border-radius:4px;background:#181b24}
+  #lform.open{display:block}
+  #lform select,#lform input{width:100%;box-sizing:border-box;margin:3px 0 6px;padding:5px;background:#0e0f13;color:inherit;border:1px solid #2f3544;border-radius:3px;font:inherit}
+  #lform .row{display:flex;gap:6px}
+  #lform button{padding:5px 10px;background:#2b6cb0;color:#fff;border:0;border-radius:3px;font:inherit;cursor:pointer}
+  #lform button.sec{background:#2f3544}
+  #lerr{color:#f27b8a;font-size:12px;margin-top:6px;min-height:1em}
+  #main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  #dock{height:38%;min-height:160px;display:flex;flex-direction:column;border-top:1px solid #262a35;background:#0e0f13}
+  #dock[hidden]{display:none}
+  #tabs{display:flex;gap:2px;background:#14161c;overflow-x:auto;flex:none}
+  .tab{display:flex;gap:8px;padding:5px 10px;cursor:pointer;font-size:12px;border-right:1px solid #262a35;white-space:nowrap}
+  .tab.on{background:#0e0f13;color:#fff}
+  .tab .x{opacity:.5}.tab .x:hover{opacity:1;color:#f27b8a}
+  #tbody{flex:1;min-height:0;position:relative}
+  .term{position:absolute;inset:4px 0 0 6px}.term[hidden]{display:none}
   #conn{position:absolute;right:10px;top:8px;font-size:12px}
-  #stage{flex:1;position:relative;min-width:0}
-  canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+  #stage{flex:1;position:relative;min-width:0;min-height:0;overflow:hidden}
+  canvas{position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated}
 </style></head>
-<body><div id="app"><div id="side"><h1>COLMENA</h1><div id="list"></div>
+<body><div id="app"><div id="side"><h1>COLMENA</h1>
+<button id="launch">+ Lanzar agente</button>
+<div id="lform"><label>Cuenta<select id="l-acc"></select></label>
+<label>Carpeta del proyecto<input id="l-cwd" list="l-recent" placeholder="/Users/vos/proyecto" autocomplete="off" spellcheck="false"></label>
+<datalist id="l-recent"></datalist>
+<div class="row"><button id="l-go">Lanzar</button><button id="l-cancel" class="sec">Cancelar</button></div><div id="lerr"></div></div><div id="list"></div>
 <div id="cfg"><label><input type="checkbox" id="cfg-sound"> Sonido de avisos</label>
 <label><input type="checkbox" id="cfg-desktop"> Notificaciones del sistema</label>
 <label><input type="checkbox" id="cfg-ambient"> Ambiente (teclas y murmullo)</label>
 <small id="cfg-note"></small></div></div>
-<div id="stage"><canvas id="c"></canvas><div id="conn">conectando…</div></div></div>
+<div id="main"><div id="stage"><canvas id="c"></canvas><div id="conn">conectando…</div></div>
+<div id="dock" hidden><div id="tabs"></div><div id="tbody"></div></div></div></div>
 <script type="module" src="/src/main.ts"></script></body></html>

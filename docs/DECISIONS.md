@@ -23,8 +23,17 @@
 | 19 | Sin camino válido, el personaje va directo al destino en vez de quedarse trabado | Un bug de geometría nunca debe congelar la oficina |
 | 20 | El agente terminado se conserva 20 s (`ENDED_LINGER_MS`); los ya terminados al conectar no ocupan puesto | Da tiempo a la animación de salida sin llenar de fantasmas al abrir la app |
 | 21 | `?hour=22` en la URL fuerza la hora | Pruebas visuales del ciclo día/noche |
+| 22 | Política de avisos pura (`notify.ts`): sin aviso al ver un agente por primera vez; "terminó" solo si el turno duró ≥ 8 s; anti-rebote de 4 s por tipo y sesión; un recordatorio a los 60 s | Evitar que la app moleste (al conectar, turnos cortos, rebotes) |
+| 23 | Sonido 100% sintetizado (WebAudio), sin archivos ni red; volumen bajo; solo tras un gesto | Sin licencias de audio, sin sorpresas |
+| 24 | El `statusLine` se envuelve (`--wrap <base64url>`), no se reemplaza; se rechazan formas raras y ediciones a mano en vez de adivinar | No perder la línea de estado del usuario |
+| 25 | Del `statusLine` solo salen límites y `used_percentage` del contexto (campo por campo) | Privacidad: cwd, modelo y costo no salen del proceso |
+| 26 | Terminales: el cliente nunca elige el comando; la cuenta se valida contra las conocidas y se fija en `CLAUDE_CONFIG_DIR`; PTY con `portable-pty` (ConPTY en Windows) | Lanzar = ejecutar comandos |
+| 27 | Backlog de 256 KB por terminal, enviado bajo el mismo candado que se suscribe | Quien se conecta tarde (o recarga) ve el historial sin huecos |
+| 28 | CI en tres sistemas operativos desde temprano | Es la única forma de validar macOS y Windows sin acceso a esas máquinas; ya encontró un bug real |
 
 ## Lecciones técnicas
+- **El CI en macOS y Windows encontró un bug que Linux no veía**: comparar una ruta inexistente contra una normalizada falla por `/var` → `/private/var` (macOS) y el prefijo `\\?\` (Windows). `real()` ahora normaliza el ancestro existente más largo.
+- Un contenedor flex con un canvas `height:100%` realimenta su tamaño: el canvas debe ir `position:absolute; inset:0` dentro de un contenedor con `min-height:0`.
 - El test de capas encontró que una sala calculaba 3 filas pero generaba 7 puestos: los puestos se generan por fila completa.
 - `>>` en JS convierte a int32 con signo: un hash `>>> 0` seguido de `>> 8` puede dar índices negativos. Usar `>>>`. (Bug real encontrado con una captura; ahora hay test.)
 - Los tests de axum que mezclan `std::process::Command` bloqueante con servidor en el mismo runtime

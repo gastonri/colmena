@@ -4,6 +4,8 @@ import { Notifier, type Notice } from "./notify";
 import { murmurLevel, Sound } from "./sound";
 import { loadSettings, saveSettings } from "./settings";
 import { barColor, clampPct, limitText } from "./usageUi";
+import { Dock } from "./term";
+import { loadRecent, pushRecent, validateLaunch } from "./launch";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
 
@@ -92,6 +94,31 @@ setInterval(() => {                                                          // 
   if (cfg.ambient && sound.ready) { sound.setMurmur(murmurLevel(working)); if (Math.random() < Math.min(0.9, working * 0.25)) sound.click(); }
   else if (sound.ready) sound.setMurmur(0);
 }, 250);
+
+// --- Lanzar agentes ---
+const token = new URLSearchParams(location.search).get("token") ?? "";
+const dock = new Dock(document.getElementById("dock")!, document.getElementById("tabs")!, document.getElementById("tbody")!, token, () => fit());
+const lform = document.getElementById("lform")!, lerr = document.getElementById("lerr")!;
+const lacc = document.getElementById("l-acc") as HTMLSelectElement, lcwd = document.getElementById("l-cwd") as HTMLInputElement;
+function fillLaunchForm() {
+  const prev = lacc.value;
+  lacc.replaceChildren(...st.accounts.map((a) => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.name; return o; }));
+  if (st.accounts.some((a) => a.id === prev)) lacc.value = prev;
+  document.getElementById("l-recent")!.replaceChildren(...loadRecent(store).map((d) => { const o = document.createElement("option"); o.value = d; return o; }));
+}
+document.getElementById("launch")!.addEventListener("click", () => { fillLaunchForm(); lform.classList.toggle("open"); lerr.textContent = ""; lcwd.focus(); });
+document.getElementById("l-cancel")!.addEventListener("click", () => lform.classList.remove("open"));
+async function doLaunch() {
+  const bad = validateLaunch(lacc.value, lcwd.value);
+  if (bad) { lerr.textContent = bad; return; }
+  lerr.textContent = "Lanzando…";
+  const err = await dock.launch(lacc.value, lcwd.value);
+  if (err) { lerr.textContent = err; return; }
+  pushRecent(store, lcwd.value); lerr.textContent = ""; lform.classList.remove("open");
+}
+document.getElementById("l-go")!.addEventListener("click", () => void doLaunch());
+lcwd.addEventListener("keydown", (e) => { if (e.key === "Enter") void doLaunch(); });
+void dock.restore();
 
 function connect(delay = 500) {
   const token = new URLSearchParams(location.search).get("token") ?? "";

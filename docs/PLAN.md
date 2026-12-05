@@ -14,13 +14,13 @@ transcripts ~/.claude-*/projects ──(respaldo)──┘
 | 3d | **Oficina viva**: puerta de entrada/salida, caminar con pathfinding, sentarse, descansos (café, agua, sillón), sueño, actividad según herramienta (código, terminal, libro, globo), espera con urgencia creciente, confeti, ciclo día/noche, ventanas, reloj, gato | HECHA (arte procedural) |
 | 3b | Shell Tauri 2 que envuelve la UI (necesita WebKit; no compila en el contenedor) | pendiente |
 | 3c | Integrar el pack de arte externo (implementar la interfaz de `ui/src/art.ts`) y verificar su licencia | pendiente |
-| 4 | Notificaciones: burbujas y sonido (espera input / termina) | pendiente |
-| 5 | Lanzar agentes: selector cuenta+proyecto, PTY (`portable-pty`) + xterm.js, siempre con cuenta explícita | pendiente |
-| 6 | Uso: puente de `statusLine` por cuenta (contexto restante, límites). Lo más frágil: va al final | pendiente |
+| 4 | Notificaciones: política de avisos (testeada), sonido sintetizado (WebAudio, apagado por defecto), notificaciones del sistema, contador en el título | HECHA |
+| 5 | Lanzar agentes: `/api/launch` + PTY (`portable-pty`) + xterm.js; cuenta siempre explícita, el cliente nunca elige el comando; formulario con carpetas recientes; pestañas que se reconectan al recargar | HECHA (probada con un `claude` falso; falta probar con el real en la Mac) |
+| 6 | Uso: `colmena-statusline` envuelve el `statusLine` del usuario y reporta SOLO límites 5h/7d y contexto; barras en el panel y bajo cada escritorio | HECHA (formato tomado de pixel-agents; sin probar contra Claude Code real) |
+| 6b | **CI** en macOS, Linux y Windows (`.github/workflows/ci.yml`): tests + humo del instalador con cuentas falsas | HECHO y en verde |
 | 7 | Empaquetado: release con LTO, instalar el hook en ruta estable, build macOS/Linux/Windows | pendiente |
 
 ## Oficina viva: lo que falta (segunda ola)
-- Sonido (teclas, murmullo, chimes): va con la Fase 4. Silenciado por defecto.
 - Pizarra donde se juntan dos agentes del mismo proyecto.
 - Subagentes como ayudantes pequeños junto al personaje principal (requiere rastrear `SubagentStart/Stop` en el servidor).
 - Ir al archivero cuando usan Grep/Glob (el punto de interés ya existe en `geom.ts`; falta dispararlo).

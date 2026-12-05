@@ -1,6 +1,6 @@
 # Handoff (leer primero si retomás)
 
-**Última actualización:** Fase 3d hecha (oficina viva, arte procedural sobre la oficina web de la 3a). Repo remoto: https://github.com/gastonri/colmena (rama `main`).
+**Última actualización:** Fases 4, 5 y 6 hechas, más CI en macOS/Linux/Windows. Todo con arte procedural y probado contra eventos y procesos simulados. Repo remoto: https://github.com/gastonri/colmena (rama `main`).
 
 ## Dónde vive el trabajo
 En `gastonri/colmena` (GitHub). La sesión de la nube lo tiene en `/home/user/colmena`; si se recicla, clonar el remoto.
@@ -16,7 +16,18 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
 - Hecho en la Fase 3d: `ui/src/{nav,geom,sim,activity,ambient,draw}.ts`. 28 tests (vitest). Verificado con capturas (`docs/img/oficina-viva.png`), con 21 agentes y sin errores de consola. Para ver descansos rápido en una prueba: en la consola del navegador, `for (const a of __sim.actors.values()) a.breakAfter = 0`.
 - Hecho en la Fase 3a: UI web en `ui/` (canvas, sala por cuenta, panel, reconexión), 7 tests (vitest) y verificada con capturas de Chromium contra el servidor real. Ver `docs/img/oficina-fase3.png`.
 - No existe el shell de Tauri ni el empaquetado (WebKit no está en el contenedor). El arte es procedural y provisorio.
+- Fase 4: `ui/src/{notify,sound,settings}.ts`. Fase 5: `crates/server/src/terminal.rs` + `ui/src/{launch,term}.ts`. Fase 6: `crates/core/src/{usage,statusline}.rs`, `crates/statusline`, `ui/src/usageUi.ts`.
+- CI: `.github/workflows/ci.yml`. Consultar resultados: `gh api repos/gastonri/colmena/actions/runs`.
+- Capturas: `docs/img/`.
 - **No probado:** hooks contra Claude Code real; macOS; Windows; `vaastvault-notes` nunca leído.
+
+## Comandos útiles
+```bash
+colmena-server status                      # por cuenta: hooks y uso instalados
+colmena-server install-hooks | uninstall-hooks [--account ID] [--dry-run] [--yes]
+colmena-server install-statusline | uninstall-statusline [--account ID] [--dry-run] [--yes]
+COLMENA_CLAUDE_BIN=/ruta/a/claude-falso.sh colmena-server   # probar lanzar sin gastar sesiones reales
+```
 
 ## Cómo verificar que todo sigue sano
 ```bash
@@ -30,7 +41,7 @@ Prueba manual con cuentas falsas: ver `README.md` (usar `HOME` y `COLMENA_HOME` 
 ## Pendientes que requieren al usuario
 - Nombre y dueño del repo en GitHub, conectado a la sesión.
 - Acceso a `gastonri/vaastvault-notes` o conexión a su Mac.
-- Probar hooks reales en su Mac; descargar el pack de arte (itch.io) y confirmar licencia.
+- Probar en su Mac (en este orden): hooks reales (`docs/PHASE-2B-GUIDE.md`), `install-statusline` con una cuenta de prueba (¿llegan límites y contexto?), y lanzar un `claude` real desde la oficina; descargar el pack de arte (itch.io) y confirmar licencia.
 - Confirmar cómo se comporta Orca con `CLAUDE_CONFIG_DIR`.
 
 ## Reglas de trabajo acordadas

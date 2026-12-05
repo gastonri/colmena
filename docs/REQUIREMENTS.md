@@ -10,9 +10,9 @@
 | F5 | Empujar cambios en vivo por WebSocket (snapshot + eventos) | 2 | hecho |
 | F6 | Adoptar sesiones sin hooks leyendo transcripts recientes | 2 | hecho |
 | F7 | Oficina en canvas, una sala/color por cuenta, personajes animados por estado | 3a | hecho (web); falta envoltorio de escritorio (3b) |
-| F8 | Notificaciones (burbuja + sonido) cuando un agente espera input/permiso o termina | 4 | pendiente |
-| F9 | Lanzar agentes: elegir cuenta + proyecto, terminal embebida; siempre con `CLAUDE_CONFIG_DIR` explícito (nunca `claude` sin cuenta) | 5 | pendiente |
-| F10 | Uso: contexto restante y límites del plan por cuenta (puente de `statusLine`) | 6 | pendiente |
+| F8 | Avisos cuando un agente espera input/permiso o termina un turno largo (sonido, notificación del sistema, contador en el título); recordatorio único si se demora | 4 | hecho |
+| F9 | Lanzar agentes: elegir cuenta + carpeta, terminal embebida; siempre con `CLAUDE_CONFIG_DIR` explícito (nunca `claude` sin cuenta) | 5 | hecho (falta probar con `claude` real) |
+| F10 | Contexto restante por agente y límites del plan (5h/7d) por cuenta, vía `statusLine` envolvente | 6 | hecho (falta probar con Claude Code real) |
 | F13 | Oficina viva: los agentes entran y salen por la puerta, caminan, se sientan, hacen descansos, se duermen y su escritorio refleja la herramienta en uso | 3d | hecho |
 | F14 | Los personajes nunca salen de la sala de su cuenta (aislamiento visible) | 3d | hecho |
 | F15 | Ambiente: ciclo día/noche por la hora real, ventanas, reloj, mascota | 3d | hecho |
@@ -28,6 +28,11 @@
 - **No destructivo**: nunca editar un `settings.json` que no se entiende; backup del original una sola vez.
 - **Aislamiento por diseño**: ninguna operación mezcla cuentas ni usa una cuenta por defecto implícita.
 - **Privacidad**: los eventos no salen de la máquina. Nada se envía a servicios externos.
+
+- **Lanzar es ejecutar comandos**: el cliente solo elige cuenta (conocida) y carpeta (absoluta, existente); el binario y sus argumentos salen del entorno del servidor (`COLMENA_CLAUDE_BIN`, `COLMENA_CLAUDE_ARGS`). Máximo 16 terminales vivos. Todo exige token.
+- **Línea de estado del usuario intacta**: su salida y su código de salida pasan sin cambios, aunque Colmena esté caído; restaurable al original.
+- **Sonido y notificaciones apagados por defecto**; se activan con un gesto del usuario.
+- **Verificación multiplataforma por CI**: cada commit corre en macOS, Linux y Windows.
 
 ## Restricciones y supuestos
 - Desarrollo en un contenedor Linux sin WebKit: Tauri no compila ahí; el núcleo sí. La verificación
