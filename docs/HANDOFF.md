@@ -15,7 +15,7 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
   servidor HTTP/WS con token y Origin, hook, instalador/desinstalador, watcher de transcripts.
 - Hecho en la Fase 3d: `ui/src/{nav,geom,sim,activity,ambient,draw}.ts`. 28 tests (vitest). Verificado con capturas (`docs/img/oficina-viva.png`), con 21 agentes y sin errores de consola. Para ver descansos rápido en una prueba: en la consola del navegador, `for (const a of __sim.actors.values()) a.breakAfter = 0`.
 - Hecho en la Fase 3a: UI web en `ui/` (canvas, sala por cuenta, panel, reconexión), 7 tests (vitest) y verificada con capturas de Chromium contra el servidor real. Ver `docs/img/oficina-fase3.png`.
-- No existe el shell de Tauri ni el empaquetado (WebKit no está en el contenedor). El arte es procedural y provisorio.
+- Shell Tauri hecho: Actions → workflow "desktop" → Run workflow → bajar artefacto `colmena-macos-latest`. Sin firmar: en macOS clic derecho → Abrir, o `xattr -dr com.apple.quarantine Colmena.app`. Falta probarlo en la Mac. Panel "Conexión con Claude Code…" del sidebar instala/quita hooks y uso por cuenta (sin terminal). El arte sigue procedural.
 - Fase 4: `ui/src/{notify,sound,settings}.ts`. Fase 5: `crates/server/src/terminal.rs` + `ui/src/{launch,term}.ts`. Fase 6: `crates/core/src/{usage,statusline}.rs`, `crates/statusline`, `ui/src/usageUi.ts`.
 - CI: `.github/workflows/ci.yml`. Consultar resultados: `gh api repos/gastonri/colmena/actions/runs`.
 - Capturas: `docs/img/`.

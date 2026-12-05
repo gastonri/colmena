@@ -12,7 +12,7 @@ transcripts ~/.claude-*/projects ──(respaldo)──┘
 | 2b | **Validar hooks contra Claude Code real** (guía: `docs/PHASE-2B-GUIDE.md`) en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | PENDIENTE, bloqueante antes de fiarse del resto |
 | 3a | **Oficina en canvas (UI web servida por el servidor)**: sala por cuenta, personajes con animación por estado, panel de agentes, reconexión. Arte procedural de reemplazo | HECHA |
 | 3d | **Oficina viva**: puerta de entrada/salida, caminar con pathfinding, sentarse, descansos (café, agua, sillón), sueño, actividad según herramienta (código, terminal, libro, globo), espera con urgencia creciente, confeti, ciclo día/noche, ventanas, reloj, gato | HECHA (arte procedural) |
-| 3b | Shell Tauri 2 que envuelve la UI (necesita WebKit; no compila en el contenedor) | pendiente |
+| 3b | Shell Tauri 2 (`src-tauri/`) + workflow `desktop.yml` que genera .dmg/.deb/.AppImage/.msi como artefactos | hecho (compila en CI en los 3 SO; no probado en una Mac real) |
 | 3c | Integrar el pack de arte externo (implementar la interfaz de `ui/src/art.ts`) y verificar su licencia | pendiente |
 | 4 | Notificaciones: política de avisos (testeada), sonido sintetizado (WebAudio, apagado por defecto), notificaciones del sistema, contador en el título | HECHA |
 | 5 | Lanzar agentes: `/api/launch` + PTY (`portable-pty`) + xterm.js; cuenta siempre explícita, el cliente nunca elige el comando; formulario con carpetas recientes; pestañas que se reconectan al recargar | HECHA (probada con un `claude` falso; falta probar con el real en la Mac) |
