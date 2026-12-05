@@ -14,7 +14,8 @@ async fn start(script: &str) -> Env {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = l.local_addr().unwrap().port();
     tokio::spawn(async move { axum::serve(l, router_with_ui(app, None)).await.unwrap() });
-    let cfg = std::fs::canonicalize(d.path().join(".claude-trabajo")).unwrap();
+    // La ruta de la cuenta se pasa tal cual está configurada (sin normalizar): en macOS /var != /private/var.
+    let cfg = d.path().join(".claude-trabajo");
     Env { _d: d, port, proj, cfg }
 }
 
