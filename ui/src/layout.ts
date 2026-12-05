@@ -49,5 +49,6 @@ export function layoutOffice(accounts: Account[], agents: Agent[], order: Map<st
     if (++col === ROOMS_PER_ROW) { col = 0; cx = EDGE; cy += rowH + GAP; rowH = 0; } else cx += w + GAP;
   }
   const h = rooms.reduce((m, r) => Math.max(m, r.y + r.h), 0);
-  return { rooms, w: maxW + EDGE, h, seatOf, roomOf };
+  const alone = rooms.length === 1;                       // una sola sala: deja sitio a su derecha para una placita propia
+  return { rooms, w: maxW + EDGE + (alone ? GAP : 0), h, seatOf, roomOf };
 }

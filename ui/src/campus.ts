@@ -39,6 +39,8 @@ export function drawCampus(ctx: CanvasRenderingContext2D, office: Office, t: num
       plazas.push({ x, y: (rowTop + rowBot) / 2 });
     }
   }
+  const lone = office.rooms.length === 1 ? office.rooms[0]! : null;
+  if (lone) plazas.push({ x: (lone.x + lone.w + GAP / 2) * TILE, y: (lone.y + lone.h / 2) * TILE });
   // 1) calles
   for (const y of hroads) paving(ctx, leftX - ROAD / 2, y - ROAD / 2, rightX - leftX + ROAD, ROAD);
   for (const v of vroads) paving(ctx, v.x - ROAD / 2, v.y0, ROAD, v.y1 - v.y0 + ROAD / 2);
@@ -51,6 +53,7 @@ export function drawCampus(ctx: CanvasRenderingContext2D, office: Office, t: num
     const x0 = Math.min(roadX, edge), x1 = Math.max(roadX, edge);
     paving(ctx, x0, y, x1 - x0, TILE);
   }
+  if (lone) { const p = plazas[0]!; paving(ctx, p.x, p.y - TILE / 2, rightX - p.x, TILE); }          // la placita sola se une a la calle lateral
   // 3) placitas: círculo adoquinado con borde, fuente al centro, bancos y arbustos alrededor
   for (const p of plazas) plaza(ctx, p.x, p.y, t);
   // 4) árboles y faroles a los costados de las calles, solo sobre pasto (no dentro de edificios ni calles)
