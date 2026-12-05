@@ -6,6 +6,7 @@ import { geomOf, seatLocal } from "./geom";
 import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
 import { Sim, type Actor } from "./sim";
 import type { State } from "./state";
+import { barColor, clampPct } from "./usageUi";
 import type { Agent } from "./types";
 
 const base = (p: string | null) => (p ? p.split(/[\\/]/).filter(Boolean).pop() ?? "" : "");
@@ -49,7 +50,11 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
     if (seated) drawSeated(ctx, act, col, t);
     const screen = !act ? "off" : seated && act.mode === "seated" ? screenFor(act.status, act.tool, act.sleeping) : act.status === "waiting" ? "alert" : "dim";
     drawDesk(ctx, sx + 4, sy + 46, ag ? screen : "off", col, t);
-    if (ag) label(ctx, base(ag.cwd) || ag.session_id.slice(0, 6), sx + 32, sy + 66);
+    if (ag) {
+      label(ctx, base(ag.cwd) || ag.session_id.slice(0, 6), sx + 32, sy + 66);
+      const pct = st.usage.context[ag.session_id];
+      if (pct !== undefined) contextBar(ctx, sx + 16, sy + 78, 32, clampPct(pct));     // cuánto contexto le queda
+    }
   }
 
   // 2) lounge: mobiliario, y quien está en el sillón queda entre el respaldo y el frente
@@ -72,6 +77,11 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
 
   const dark = nightAlpha(hour) + (actors.length === 0 ? 0.16 : 0);             // sala vacía: luces bajas
   if (dark > 0) { ctx.fillStyle = `rgba(8,12,38,${Math.min(0.62, dark)})`; ctx.fillRect(0, 0, w, h); }
+}
+
+function contextBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, usedPct: number) {
+  ctx.fillStyle = "#0e0f13"; ctx.fillRect(x - 1, y - 1, w + 2, 5);
+  ctx.fillStyle = barColor(usedPct); ctx.fillRect(x, y, Math.max(1, Math.round((w * usedPct) / 100)), 3);
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {

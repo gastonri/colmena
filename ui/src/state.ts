@@ -1,4 +1,4 @@
-import type { Account, Agent, ServerMsg } from "./types";
+import type { Account, Agent, ServerMsg, Usage } from "./types";
 
 /** Cuánto se conserva un agente terminado: alcanza para que se levante y salga por la puerta. */
 export const ENDED_LINGER_MS = 20000;
@@ -8,12 +8,15 @@ export class State {
   agents = new Map<string, Agent>();
   order = new Map<string, number>();       // orden de llegada: fija el puesto
   endedAt = new Map<string, number>();
+  usage: Usage = { limits: {}, context: {} };
   private next = 0;
   version = 0;                              // sube en cada cambio: evita re-armar el panel si nada cambió
 
   apply(m: ServerMsg, now = Date.now()) {
+    if (m.type === "usage") { this.usage = m.usage; this.version++; return; }
     if (m.type === "snapshot") {
       this.accounts = m.accounts;
+      if (m.usage) this.usage = m.usage;
       this.agents.clear();
       for (const a of m.agents) {
         this.put(a, now);

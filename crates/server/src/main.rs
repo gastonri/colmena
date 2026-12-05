@@ -1,12 +1,12 @@
-use colmena_core::{account::{load_accounts, Account}, installer, paths};
+use colmena_core::{account::{load_accounts, Account}, installer, paths, statusline};
 use colmena_server::{router, scan_transcripts, App};
 use std::{io::Write, path::PathBuf, sync::Arc, time::Duration};
 
-const USAGE: &str = "uso: colmena-server [serve | status | install-hooks | uninstall-hooks] [--account ID] [--yes] [--dry-run]";
+const USAGE: &str = "uso: colmena-server [serve | status | install-hooks | uninstall-hooks | install-statusline | uninstall-statusline] [--account ID] [--yes] [--dry-run]";
 
-fn hook_binary() -> PathBuf {
-    let exe = if cfg!(windows) { "colmena-hook.exe" } else { "colmena-hook" };
-    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(exe))).unwrap_or_else(|| exe.into())
+fn sibling(name: &str) -> PathBuf {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(&exe))).unwrap_or_else(|| exe.into())
 }
 
 fn selected<'a>(all: &'a [Account], args: &[String]) -> Vec<&'a Account> {
@@ -28,17 +28,24 @@ fn confirm(args: &[String], what: &str) -> bool {
 fn manage(cmd: &str, args: &[String], accounts: &[Account]) -> i32 {
     let targets = selected(accounts, args);
     if targets.is_empty() { eprintln!("ninguna cuenta coincide"); return 1; }
-    let install = cmd == "install-hooks";
-    let hook = hook_binary();
+    let install = cmd.starts_with("install");
+    let sl = cmd.ends_with("statusline");
+    let hook = sibling(if sl { "colmena-statusline" } else { "colmena-hook" });
     let hook_cmd = format!("\"{}\"", hook.display());
     if install && !hook.exists() { eprintln!("no encuentro {} (compilá todo el workspace)", hook.display()); return 1; }
+    let installed = |s: &std::path::Path| if sl { statusline::is_installed(s) } else { installer::is_installed(s) };
 
     let mut plan = String::new();
     for a in &targets {
         let s = a.config_dir.join("settings.json");
-        plan += &format!("  [{}] {}  ({})\n", a.id, s.display(), if installer::is_installed(&s) { "ya instalado" } else { "sin hooks nuestros" });
+        plan += &format!("  [{}] {}  ({})\n", a.id, s.display(), if installed(&s) { "ya instalado" } else { "sin Colmena" });
     }
-    let verb = if install { "AGREGAR hooks de Colmena (se reenvían eventos a localhost; backup en settings.json.colmena.backup) en" } else { "QUITAR los hooks de Colmena de" };
+    let verb = match (install, sl) {
+        (true, false) => "AGREGAR hooks de Colmena (se reenvían eventos a localhost; backup en settings.json.colmena.backup) en",
+        (false, false) => "QUITAR los hooks de Colmena de",
+        (true, true) => "ENVOLVER tu statusLine con el de Colmena (tu línea sigue igual; solo se reportan límites de uso y contexto a localhost; backup en settings.json.colmena.backup) en",
+        (false, true) => "RESTAURAR tu statusLine original en",
+    };
     println!("Se va a {verb}:\n{plan}");
     if args.iter().any(|a| a == "--dry-run") { return 0; }
     if !confirm(args, "") { println!("cancelado, no se tocó nada"); return 0; }
@@ -46,7 +53,11 @@ fn manage(cmd: &str, args: &[String], accounts: &[Account]) -> i32 {
     let mut code = 0;
     for a in targets {
         let s = a.config_dir.join("settings.json");
-        let r = if install { installer::install(&s, &hook_cmd) } else { installer::uninstall(&s) };
+        let bin = hook.display().to_string();
+        let r = match (install, sl) {
+            (true, false) => installer::install(&s, &hook_cmd), (false, false) => installer::uninstall(&s),
+            (true, true) => statusline::install(&s, &bin), (false, true) => statusline::uninstall(&s),
+        };
         match r {
             Ok(installer::Outcome::Changed { backup }) => println!("[{}] listo{}", a.id, backup.map(|b| format!(" (backup: {})", b.display())).unwrap_or_default()),
             Ok(installer::Outcome::Unchanged) => println!("[{}] sin cambios", a.id),
@@ -64,11 +75,12 @@ async fn main() {
     let accounts = load_accounts(&paths::accounts_file(), &home);
 
     match cmd {
-        "install-hooks" | "uninstall-hooks" => std::process::exit(manage(cmd, &args, &accounts)),
+        "install-hooks" | "uninstall-hooks" | "install-statusline" | "uninstall-statusline" => std::process::exit(manage(cmd, &args, &accounts)),
         "status" => {
             for a in &accounts {
                 let installed = installer::is_installed(&a.config_dir.join("settings.json"));
-                println!("{:<10} hooks:{:<3} {}", a.id, if installed { "sí" } else { "no" }, a.config_dir.display());
+                let sl = statusline::is_installed(&a.config_dir.join("settings.json"));
+                println!("{:<10} hooks:{:<3} uso:{:<3} {}", a.id, if installed { "sí" } else { "no" }, if sl { "sí" } else { "no" }, a.config_dir.display());
             }
             return;
         }

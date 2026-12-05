@@ -11,6 +11,7 @@ use colmena_core::{
     account::{account_for_config_dir, account_for_transcript, Account},
     event::{Envelope, HookRequest},
     store::{Agent, Store},
+    usage::{UsageReport, UsageStore},
 };
 use std::{
     path::{Path, PathBuf},
@@ -24,12 +25,20 @@ pub struct App {
     pub home: PathBuf,
     pub accounts: Vec<Account>,
     pub store: Mutex<Store>,
+    pub usage: Mutex<UsageStore>,
     tx: broadcast::Sender<String>,
 }
 
 impl App {
     pub fn new(token: String, home: PathBuf, accounts: Vec<Account>) -> Shared {
-        Arc::new(App { token, home, accounts, store: Default::default(), tx: broadcast::channel(256).0 })
+        Arc::new(App { token, home, accounts, store: Default::default(), usage: Default::default(), tx: broadcast::channel(256).0 })
+    }
+    fn account_of(&self, config_dir: Option<&str>) -> Option<String> {
+        account_for_config_dir(&self.accounts, config_dir.map(Path::new), &self.home).map(|a| a.id.clone())
+    }
+    fn usage_json(&self) -> serde_json::Value {
+        let u = self.usage.lock().unwrap();
+        serde_json::json!({"limits": u.limits(), "context": u.context()})
     }
     fn publish(&self, a: &Agent) {
         // Sin suscriptores `send` devuelve Err: es normal, se ignora.
@@ -73,6 +82,14 @@ fn log_event(req: &HookRequest) {
     }
 }
 
+async fn usage(State(app): State<Shared>, h: HeaderMap, Json(r): Json<UsageReport>) -> StatusCode {
+    if !authorized(&app, &h) { return StatusCode::UNAUTHORIZED; }
+    let acc = app.account_of(r.config_dir.as_deref());
+    app.usage.lock().unwrap().apply(acc.as_deref(), &r);
+    let _ = app.tx.send(serde_json::json!({"type": "usage", "usage": app.usage_json()}).to_string());
+    StatusCode::NO_CONTENT
+}
+
 #[derive(serde::Deserialize)]
 struct WsQuery { token: Option<String> }
 
@@ -97,7 +114,7 @@ async fn ws_session(app: Shared, mut sock: WebSocket) {
     let mut rx = app.tx.subscribe();
     let snap = {
         let agents = app.store.lock().unwrap().agents();
-        serde_json::json!({"type": "snapshot", "accounts": app.accounts, "agents": agents}).to_string()
+        serde_json::json!({"type": "snapshot", "accounts": app.accounts, "agents": agents, "usage": app.usage_json()}).to_string()
     };
     if sock.send(Message::Text(snap.into())).await.is_err() { return; }
     loop {
@@ -106,7 +123,7 @@ async fn ws_session(app: Shared, mut sock: WebSocket) {
             // Cliente lento: se perdieron mensajes, se le reenvía el estado completo.
             Err(broadcast::error::RecvError::Lagged(_)) => {
                 let agents = app.store.lock().unwrap().agents();
-                let m = serde_json::json!({"type": "snapshot", "accounts": app.accounts, "agents": agents}).to_string();
+                let m = serde_json::json!({"type": "snapshot", "accounts": app.accounts, "agents": agents, "usage": app.usage_json()}).to_string();
                 if sock.send(Message::Text(m.into())).await.is_err() { return; }
             }
             Err(_) => return,
@@ -172,6 +189,7 @@ fn api(app: Shared) -> Router {
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .route("/api/hook", post(hook))
+        .route("/api/usage", post(usage))
         .route("/api/agents", get(agents))
         .route("/api/accounts", get(accounts))
         .route("/ws", get(ws))
@@ -239,5 +257,21 @@ mod tests {
         scan_transcripts(&a);
         let v = a.store.lock().unwrap().agents();
         assert_eq!((v[0].session_id.as_str(), v[0].account_id.as_deref()), ("sess1", Some("personal")));
+    }
+
+    #[tokio::test]
+    async fn usage_is_tagged_by_account_and_requires_token() {
+        let (d, a) = app();
+        let r = router(a.clone());
+        let body = |tok: &str| Request::post("/api/usage").header("authorization", format!("Bearer {tok}")).header("content-type", "application/json")
+            .body(Body::from(serde_json::json!({"config_dir": d.path().join(".claude-trabajo"),
+                "limits": {"five_hour": {"used_percentage": 42.0, "resets_at": 1}, "seven_day": null},
+                "session_id": "s1", "context_pct": 8.0}).to_string())).unwrap();
+        assert_eq!(r.clone().oneshot(body("mal")).await.unwrap().status(), 401);
+        assert_eq!(r.oneshot(body("t")).await.unwrap().status(), 204);
+        let u = a.usage_json();
+        assert_eq!(u["limits"]["trabajo"]["five_hour"]["used_percentage"], 42.0);
+        assert!(u["limits"].get("personal").is_none());
+        assert_eq!(u["context"]["s1"], 8.0);
     }
 }

@@ -17,8 +17,8 @@ pub struct InstallError(pub String);
 impl std::fmt::Display for InstallError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(&self.0) }
 }
-type R<T> = Result<T, InstallError>;
-fn err<T>(m: impl Into<String>) -> R<T> { Err(InstallError(m.into())) }
+pub(crate) type R<T> = Result<T, InstallError>;
+pub(crate) fn err<T>(m: impl Into<String>) -> R<T> { Err(InstallError(m.into())) }
 
 fn is_ours(cmd: &str) -> bool {
     // El primer token (el ejecutable) debe terminar en el marcador. Un `.exe` de Windows también.
@@ -39,7 +39,7 @@ fn entry_is_ours(e: &Value) -> bool {
     e["hooks"].as_array().is_some_and(|hs| hs.iter().any(|h| h["command"].as_str().is_some_and(is_ours)))
 }
 
-fn read(path: &Path) -> R<Value> {
+pub(crate) fn read(path: &Path) -> R<Value> {
     match fs::read_to_string(path) {
         Ok(t) if t.trim().is_empty() => Ok(json!({})),
         Ok(t) => serde_json::from_str(&t).map_err(|e| InstallError(format!("{} no es JSON válido ({e}); no se toca", path.display()))),
@@ -48,7 +48,7 @@ fn read(path: &Path) -> R<Value> {
     }
 }
 
-fn write_atomic(path: &Path, v: &Value, backup: bool) -> R<Option<PathBuf>> {
+pub(crate) fn write_atomic(path: &Path, v: &Value, backup: bool) -> R<Option<PathBuf>> {
     let io = |e: std::io::Error| InstallError(format!("{}: {e}", path.display()));
     let mut made = None;
     if backup && path.exists() {

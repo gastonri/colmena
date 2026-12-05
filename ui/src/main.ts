@@ -3,6 +3,7 @@ import { Sim } from "./sim";
 import { Notifier, type Notice } from "./notify";
 import { murmurLevel, Sound } from "./sound";
 import { loadSettings, saveSettings } from "./settings";
+import { barColor, clampPct, limitText } from "./usageUi";
 import { State } from "./state";
 import type { Agent, ServerMsg } from "./types";
 
@@ -39,10 +40,20 @@ function panel() {
     const head = document.createElement("div"); head.className = "acc";
     const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = acc.color;
     head.append(dot, `${acc.name} (${mine.length})`);
-    return [head, ...mine.map((a) => {
+    const lim = st.usage.limits[acc.id], nowSec = Date.now() / 1000;
+    const bars = (["five_hour", "seven_day"] as const).flatMap((k) => {
+      const w = lim?.[k]; if (!w) return [];
+      const row = document.createElement("div"); row.className = "lim";
+      const bar = document.createElement("div"); bar.className = "bar";
+      const fill = document.createElement("div"); fill.className = "fill"; fill.style.width = clampPct(w.used_percentage) + "%"; fill.style.background = barColor(w.used_percentage);
+      bar.append(fill); const t = document.createElement("small"); t.textContent = limitText(k === "five_hour" ? "5h" : "7d", w, nowSec);
+      row.append(bar, t); return [row];
+    });
+    return [head, ...bars, ...mine.map((a) => {
       const row = document.createElement("div"); row.className = "ag";
       const n = document.createElement("span"); n.textContent = (a.cwd?.split(/[\\/]/).filter(Boolean).pop()) || a.session_id.slice(0, 8);
-      const s = document.createElement("small"); s.textContent = label[a.status] + (a.tool && a.status === "working" ? ` · ${a.tool}` : "");
+      const ctxPct = st.usage.context[a.session_id];
+      const s = document.createElement("small"); s.textContent = label[a.status] + (a.tool && a.status === "working" ? ` · ${a.tool}` : "") + (ctxPct !== undefined ? ` · ctx ${Math.round(ctxPct)}%` : "");
       row.append(n, s); return row;
     })];
   }));
@@ -89,7 +100,7 @@ function connect(delay = 500) {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data) as ServerMsg, now = Date.now();
     st.apply(m, now);
-    handle((m.type === "snapshot" ? m.agents : [m.agent]).flatMap((a) => notifier.observe(a, now)));
+    handle((m.type === "snapshot" ? m.agents : m.type === "agent" ? [m.agent] : []).flatMap((a) => notifier.observe(a, now)));
   };
   ws.onclose = () => {
     conn.textContent = "● sin conexión, reintentando"; conn.style.color = "#f27b8a";
