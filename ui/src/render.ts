@@ -1,7 +1,7 @@
 import { clockFromHour, nightAlpha, skyColor } from "./ambient";
 import { isThinking, poseFor, screenFor, urgency } from "./activity";
 import { BODY_H, drawBody, drawBubble, drawDesk, shade, TILE } from "./art";
-import { drawBathDoor, drawCabinet, drawCat, drawCoffee, drawConfetti, drawEntrance, drawFloor, drawSofaBack, drawSofaFront, drawTable, drawWall, drawWalls, drawWhiteboard, drawWater, drawZ, drawZoneFloor } from "./draw";
+import { drawBathDoor, drawOutline, drawPath, drawYard, grassPattern, drawCabinet, drawCat, drawCoffee, drawConfetti, drawEntrance, drawFloor, drawSofaBack, drawSofaFront, drawTable, drawWall, drawWalls, drawWhiteboard, drawWater, drawZ, drawZoneFloor } from "./draw";
 import { geomOf, seatLocal } from "./geom";
 import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
 import { Sim, type Actor } from "./sim";
@@ -24,6 +24,9 @@ export function render(ctx: CanvasRenderingContext2D, st: State, sim: Sim, w: nu
   const fit = Math.min(w / (office.w * TILE), h / (office.h * TILE + BOTTOM_MARGIN));
   const s = Math.max(0.5, Math.floor(fit * 2) / 2);                 // escala en pasos de 0.5: píxeles nítidos
   const ox = Math.floor((w - office.w * TILE * s) / 2);
+  ctx.setTransform(s, 0, 0, s, ox, 12); ctx.imageSmoothingEnabled = false;                       // suelo: pasto en toda la escena
+  ctx.fillStyle = grassPattern(ctx); ctx.fillRect(-ox / s - 64, -12 / s - 64, w / s + 128, h / s + 128);
+  if (nightAlpha(hour) > 0) { ctx.fillStyle = `rgba(8,12,38,${Math.min(0.62, nightAlpha(hour))})`; ctx.fillRect(-ox / s - 64, -12 / s - 64, w / s + 128, h / s + 128); }
   for (const r of office.rooms) {
     ctx.setTransform(s, 0, 0, s, ox + r.x * TILE * s, 12 + r.y * TILE * s);
     ctx.imageSmoothingEnabled = false;
@@ -37,6 +40,9 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
   const mine = agents.filter((a) => office.roomOf.get(a.session_id) === r);
   const inBath = (a: Actor) => a.mode === "poi" && a.poi !== null && g.pois[a.poi]?.kind === "bath";   // dentro del baño no se ve
 
+  // -1) exterior: patio en los huecos y camino de piedra desde la entrada
+  drawYard(ctx, g.yard, TILE, t);
+  { const e = g.entrance, left = e.x < g.w / 2; drawPath(ctx, left ? -2 * TILE : g.w, e.y, 2 * TILE, TILE); }
   // 0) zonas: piso y fachada (pared con ventana). Fuera de la silueta no se dibuja nada.
   for (const z of g.zones) {
     const q = z.rect;
@@ -49,6 +55,7 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
     ctx.restore();
   }
   drawWalls(ctx, g.walls);
+  drawOutline(ctx, g.outline);
   drawEntrance(ctx, g.entrance, col);
   drawWhiteboard(ctx, g.board.x, g.board.y, mine.filter((a) => a.status === "working").length);
   const title = r.account.id === UNKNOWN ? "sin cuenta" : r.account.name;

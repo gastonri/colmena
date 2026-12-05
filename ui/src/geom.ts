@@ -17,6 +17,8 @@ export interface Geom {
   rows: number; shape: number; pois: Poi[]; items: Item[]; zones: ZoneBox[];
   walls: Rect[];                                   // tabiques entre zonas, con los huecos de puerta ya descontados
   windows: Rect[]; clock: Pt; plate: Pt; board: Pt;
+  outline: Rect[];                                 // paredes exteriores (con la abertura de la entrada)
+  yard: { x: number; y: number }[];                // celdas (en tiles) del terreno que queda dentro de la caja pero fuera del edificio
 }
 
 export const SEAT_REL = { approachX: 32, approachY: 34, sitDepth: 28, deskX: 4, deskY: 46 };   // relativo a la esquina del puesto
@@ -95,19 +97,40 @@ export function roomGeom(shape: number, rows: number): Geom {
       pois.push({ kind: "cabinet", at: { x: cab.x + 19, y: backY + 42 }, face: -1, sit: 0 });
     } else {   // bath: dos puertas; quien entra desaparece un rato
       for (const dx of [4, 28]) {
-        const d: Rect = { x: r.x + dx, y: z.facade ? r.y + 1 : backY - 2, w: 16, h: 31 };
+        const d: Rect = { x: r.x + dx, y: z.facade ? r.y + 1 : r.y + 6, w: 16, h: 31 };
         items.push({ kind: "bathdoor", rect: d });
         pois.push({ kind: "bath", at: { x: d.x + 8, y: d.y + 31 + 12 }, face: 1, sit: 0 });
       }
     }
   }
 
+  // Paredes exteriores: cada lado de zona que no toca a otra zona, salvo la abertura de la entrada y la fachada (que ya es pared).
+  const outline: Rect[] = [], T = TILE, W = 4;
+  const zoneAt = (x: number, y: number) => plan.zones.some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+  const entTile = { x: plan.entrance.side === "left" ? 0 : plan.w - 1, y: plan.entrance.y };
+  const wallBlock = (x: number, y: number, ww: number, hh: number) => blockRect(grid, x, y, ww, hh);
+  for (const q of plan.zones) {
+    const facade = zones.find((zz) => zz.rect.x === q.x * T && zz.rect.y === q.y * T)!.facade;
+    for (let i = 0; i < q.w; i++) {                                              // lados superior e inferior
+      const x = (q.x + i) * T;
+      if (!facade && !zoneAt(q.x + i, q.y - 1)) { outline.push({ x, y: q.y * T, w: T, h: W }); wallBlock(x, q.y * T, T, CELL); }
+      if (!zoneAt(q.x + i, q.y + q.h)) { outline.push({ x, y: (q.y + q.h) * T - W, w: T, h: W }); wallBlock(x, (q.y + q.h) * T - CELL, T, CELL); }
+    }
+    for (let j = 0; j < q.h; j++) {                                              // lados izquierdo y derecho
+      const y = (q.y + j) * T;
+      if (!zoneAt(q.x - 1, q.y + j) && !(entTile.x === q.x && entTile.y === q.y + j)) { outline.push({ x: q.x * T, y, w: W, h: T }); wallBlock(q.x * T, y, CELL, T); }
+      if (!zoneAt(q.x + q.w, q.y + j) && !(entTile.x === q.x + q.w - 1 && entTile.y === q.y + j)) { outline.push({ x: (q.x + q.w) * T - W, y, w: W, h: T }); wallBlock((q.x + q.w) * T - CELL, y, CELL, T); }
+    }
+  }
+  const yard: { x: number; y: number }[] = [];
+  for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) if (!zoneAt(x, y)) yard.push({ x, y });
+
   // Entrada: en la pared lateral, a la altura del pasillo bajo los escritorios.
   const ey = plan.entrance.y * TILE, left = plan.entrance.side === "left";
   const entrance: Rect = { x: left ? 0 : w - 6, y: ey, w: 6, h: TILE };
   const g: Geom = {
     w, h, grid, rows: plan.rows, shape: plan.shape, entrance, door: { x: left ? 10 : w - 10, y: ey + 4 }, spawn: { x: left ? -30 : w + 30, y: ey + 4 },   // y+4: la fila de celdas de arriba del pasillo; la de abajo la pisan los tabiques
-    pois, items, zones, walls, windows, clock, plate, board,
+    pois, items, zones, walls, windows, clock, plate, board, outline, yard,
   };
   cache.set(key, g); return g;
 }

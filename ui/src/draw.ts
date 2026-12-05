@@ -198,3 +198,69 @@ export function drawEntrance(ctx: CanvasRenderingContext2D, r: Rect, color: stri
   ctx.fillStyle = "#1a1c2c"; ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r.w, 2);
 }
+
+// ---- Exterior: pasto, patios y paredes exteriores ----
+let grassTile: HTMLCanvasElement | null = null;
+/** Baldosa de pasto de 32x32 con motas determinísticas (se cachea). */
+export function grassPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  if (typeof document === "undefined") return "#3b8a4c";
+  if (!grassTile) {
+    grassTile = document.createElement("canvas"); grassTile.width = grassTile.height = 32;
+    const g = grassTile.getContext("2d")!;
+    g.fillStyle = "#3b8a4c"; g.fillRect(0, 0, 32, 32);
+    let s = 7; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
+    for (let i = 0; i < 34; i++) { g.fillStyle = rnd() < 0.5 ? "#34803f" : "#47a057"; g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 31), 2, 1 + Math.floor(rnd() * 2)); }
+    for (let i = 0; i < 1; i++) { g.fillStyle = "#f4f4f4"; g.fillRect(Math.floor(rnd() * 30), Math.floor(rnd() * 30), 2, 2); }   // florcitas
+  }
+  return ctx.createPattern(grassTile, "repeat") ?? "#3b8a4c";
+}
+
+const cellHash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+
+function tree(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const sw = Math.round(Math.sin(t / 1400 + x) * 0.6);
+  ctx.fillStyle = "rgba(10,30,20,.28)"; ctx.fillRect(x - 9, y + 12, 22, 5);                      // sombra
+  ctx.fillStyle = "#6b4a2e"; ctx.fillRect(x - 1, y + 2, 4, 12);
+  ctx.fillStyle = "#2d7a3e"; ctx.fillRect(x - 9 + sw, y - 8, 20, 14); ctx.fillRect(x - 6 + sw, y - 12, 14, 22);
+  ctx.fillStyle = "#3f9a55"; ctx.fillRect(x - 6 + sw, y - 10, 10, 8); ctx.fillRect(x - 2 + sw, y - 12, 8, 4);
+  ctx.fillStyle = "#58b568"; ctx.fillRect(x - 4 + sw, y - 9, 4, 3);
+}
+function bench(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.fillStyle = "rgba(10,30,20,.25)"; ctx.fillRect(x, y + 9, 22, 3);
+  ctx.fillStyle = "#6b4a2e"; ctx.fillRect(x + 1, y + 7, 3, 4); ctx.fillRect(x + 18, y + 7, 3, 4);
+  ctx.fillStyle = "#b3814f"; ctx.fillRect(x, y + 3, 22, 4); ctx.fillStyle = "#8a5f38"; ctx.fillRect(x, y, 22, 3);
+}
+function bush(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.fillStyle = "#2d7a3e"; ctx.fillRect(x, y + 3, 14, 8); ctx.fillRect(x + 2, y, 10, 11);
+  ctx.fillStyle = "#58b568"; ctx.fillRect(x + 3, y + 2, 4, 3); ctx.fillStyle = "#ff9fb2"; ctx.fillRect(x + 9, y + 5, 2, 2);
+}
+
+/** Patio en los huecos de la caja: adoquines con borde, y árboles, bancos y arbustos repartidos sin amontonarse. */
+export function drawYard(ctx: CanvasRenderingContext2D, cells: { x: number; y: number }[], tile: number, t: number) {
+  const key = new Set(cells.map((c) => c.x + "," + c.y));
+  for (const c of cells) {
+    const x = c.x * tile, y = c.y * tile;
+    ctx.fillStyle = (c.x + c.y) % 2 ? "#c9c2b0" : "#bdb5a1"; ctx.fillRect(x, y, tile, tile);
+    ctx.fillStyle = "rgba(0,0,0,.10)"; ctx.fillRect(x, y + tile - 1, tile, 1); ctx.fillRect(x + tile - 1, y, 1, tile);
+  }
+  for (const c of cells) {                                                                  // decoración: máximo una cosa cada tanto
+    const hsh = cellHash(c.x, c.y) % 13, x = c.x * tile, y = c.y * tile;
+    if (hsh === 0) tree(ctx, x + tile / 2, y + tile / 2, t);
+    else if (hsh === 1 && key.has(c.x + 1 + "," + c.y)) bench(ctx, x + 5, y + 3);
+    else if (hsh === 2) bush(ctx, x + 1, y + 2);
+  }
+}
+
+/** Camino de piedra desde la entrada hacia afuera, sobre el pasto. */
+export function drawPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  for (let i = 0; i < w; i += 8) for (let j = 0; j < h; j += 8) { ctx.fillStyle = (i / 8 + j / 8) % 2 ? "#c9c2b0" : "#b3ab98"; ctx.fillRect(x + i, y + j, 8, 8); }
+}
+
+/** Paredes exteriores del edificio: franja oscura con borde claro hacia afuera. */
+export function drawOutline(ctx: CanvasRenderingContext2D, segs: Rect[]) {
+  for (const r of segs) {
+    ctx.fillStyle = sheetReady() ? PAL.navy : "#2c3347"; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = sheetReady() ? PAL.mist : "#7d8696";
+    if (r.w > r.h) ctx.fillRect(r.x, r.y, r.w, 1); else ctx.fillRect(r.x, r.y, 1, r.h);
+  }
+}
