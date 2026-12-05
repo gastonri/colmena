@@ -4,7 +4,7 @@ Oficina pixel-art de escritorio que muestra tus sesiones de Claude Code como per
 **multi-cuenta desde el diseño**: cada cuenta (`CLAUDE_CONFIG_DIR`) es una colmena con su color.
 Inspirada en [pixel-agents](https://github.com/pixel-agents-hq/pixel-agents), que asume una sola cuenta.
 
-> Nombre provisorio. Estado: **Fases 1 a 6 hechas** (núcleo, oficina viva, avisos, lanzar agentes y uso) con CI en macOS/Linux/Windows. Falta probar contra Claude Code real (2b), el shell de escritorio y el pack de arte.
+> Nombre provisorio. Estado: **Fases 1 a 6 hechas** (núcleo, oficina viva, avisos, lanzar agentes y uso) con CI en macOS/Linux/Windows. Hooks validados contra Claude Code real (2b). Falta probar el statusLine real, el shell de escritorio y el pack de arte.
 
 ![Oficina viva](docs/img/oficina-viva.png)
 
@@ -16,7 +16,7 @@ Si retomás el trabajo con una sesión nueva, leé en este orden:
 
 ## Uso rápido (núcleo)
 ```bash
-cargo test                                  # 14 tests
+cargo test                                  # 33 tests
 cargo build
 ./target/debug/colmena-server status        # cuentas ~/.claude-* y si tienen hooks
 ./target/debug/colmena-server install-hooks --dry-run

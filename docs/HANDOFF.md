@@ -19,7 +19,13 @@ Revisar su setup de Claude Code (3 cuentas, `CLAUDE_CONFIG_DIR`), revisar pixel-
 - Fase 4: `ui/src/{notify,sound,settings}.ts`. Fase 5: `crates/server/src/terminal.rs` + `ui/src/{launch,term}.ts`. Fase 6: `crates/core/src/{usage,statusline}.rs`, `crates/statusline`, `ui/src/usageUi.ts`.
 - CI: `.github/workflows/ci.yml`. Consultar resultados: `gh api repos/gastonri/colmena/actions/runs`.
 - Capturas: `docs/img/`.
-- **No probado:** hooks contra Claude Code real; macOS; Windows; `vaastvault-notes` nunca leído.
+- **Fase 2b hecha** (Claude Code 2.1.337, macOS, cuenta de prueba `colmena-test`). Hallazgos:
+  - Los hooks llegan con `CLAUDE_CONFIG_DIR` correcto, `session_id` estable, `cwd` y `transcript_path` bajo `projects/` de la cuenta; `PreToolUse`/`PostToolUse` traen `tool_name`. Los 7 eventos del instalador existen y llegan.
+  - `Notification` trae `notification_type`. `idle_prompt` ("Claude is waiting for your input") significa que terminó el turno y espera el próximo mensaje: **no** es espera de atención. Antes se marcaba `waiting` por error; `store.rs` ahora lo deja en `idle` y solo los demás tipos (permiso, elicitación, sin campo) son `waiting`. Test con el payload real.
+  - Faltó capturar el nombre exacto del tipo de permiso en el log crudo. Se trata como `waiting` por defecto, así que no depende del nombre.
+  - Un permiso guardado en `.claude/settings.local.json` del proyecto ("no volver a preguntar") evita el aviso: para pruebas de permisos usar una carpeta nueva.
+  - Ojo con el alias `claude` del shell del usuario (pisado): usar la ruta `~/.local/bin/claude` y una Terminal real (no `!`, que corre sin TTY).
+- **No probado:** `install-statusline` con Claude Code real; lanzar un `claude` real desde la oficina; Windows; `vaastvault-notes` nunca leído.
 
 ## Comandos útiles
 ```bash
@@ -41,7 +47,7 @@ Prueba manual con cuentas falsas: ver `README.md` (usar `HOME` y `COLMENA_HOME` 
 ## Pendientes que requieren al usuario
 - Nombre y dueño del repo en GitHub, conectado a la sesión.
 - Acceso a `gastonri/vaastvault-notes` o conexión a su Mac.
-- Probar en su Mac (en este orden): hooks reales (`docs/PHASE-2B-GUIDE.md`), `install-statusline` con una cuenta de prueba (¿llegan límites y contexto?), y lanzar un `claude` real desde la oficina; descargar el pack de arte (itch.io) y confirmar licencia.
+- Probar en su Mac (en este orden): `install-statusline` con una cuenta de prueba (¿llegan límites y contexto?), y lanzar un `claude` real desde la oficina; descargar el pack de arte (itch.io) y confirmar licencia.
 - Confirmar cómo se comporta Orca con `CLAUDE_CONFIG_DIR`.
 
 ## Reglas de trabajo acordadas

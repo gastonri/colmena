@@ -47,7 +47,13 @@ impl Store {
             "UserPromptSubmit" => { a.status = Status::Working; a.tool = None; }
             "PreToolUse" => { a.status = Status::Working; a.tool = p.tool_name; }
             "PostToolUse" => { a.status = Status::Working; }
-            "Notification" => { a.status = Status::Waiting; }
+            // `idle_prompt` es Claude avisando que terminó y espera tu próximo mensaje: no necesita
+            // atención urgente. Cualquier otro tipo (permission_prompt, elicitation_dialog, o una
+            // versión sin `notification_type`) sí cuenta como espera.
+            "Notification" => match p.extra.get("notification_type").and_then(|v| v.as_str()) {
+                Some("idle_prompt") => { a.status = Status::Idle; a.tool = None; }
+                _ => { a.status = Status::Waiting; }
+            },
             "Stop" => { a.status = Status::Idle; a.tool = None; }
             "SessionEnd" => { a.status = Status::Ended; a.tool = None; }
             _ => {}
@@ -108,6 +114,30 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert_eq!(all[1].account_id.as_deref(), Some("cliente"));
         assert_eq!(all[1].status, Status::Idle);
+    }
+
+    fn notif(sid: &str, kind: Option<&str>) -> Envelope {
+        let mut e = ev(sid, "personal", "Notification", None);
+        if let Some(k) = kind {
+            e.payload.extra.insert("notification_type".into(), k.into());
+        }
+        e
+    }
+
+    #[test]
+    fn idle_prompt_no_es_espera() {
+        // Payload real capturado con Claude Code 2.1.337 (fase 2b)
+        let mut s = Store::default();
+        s.apply(ev("a", "personal", "Stop", None));
+        assert_eq!(s.apply(notif("a", Some("idle_prompt"))).status, Status::Idle);
+    }
+
+    #[test]
+    fn permiso_y_tipos_desconocidos_si_son_espera() {
+        let mut s = Store::default();
+        assert_eq!(s.apply(notif("a", Some("permission_prompt"))).status, Status::Waiting);
+        assert_eq!(s.apply(notif("b", Some("elicitation_dialog"))).status, Status::Waiting);
+        assert_eq!(s.apply(notif("c", None)).status, Status::Waiting); // versiones sin el campo
     }
 
     #[test]

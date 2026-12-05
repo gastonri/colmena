@@ -9,7 +9,7 @@ transcripts ~/.claude-*/projects ──(respaldo)──┘
 |------|-----------|--------|
 | 1 | Cimientos: workspace, cuentas, eventos, store, servidor HTTP, hook | HECHA (commit 508fe22) |
 | 2 | Instalador de hooks, WebSocket, watcher de transcripts | HECHA (commit 6f54bdb) |
-| 2b | **Validar hooks contra Claude Code real** (guía: `docs/PHASE-2B-GUIDE.md`) en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | PENDIENTE, bloqueante antes de fiarse del resto |
+| 2b | **Validar hooks contra Claude Code real** (guía: `docs/PHASE-2B-GUIDE.md`) en la Mac con una cuenta de prueba (formato del JSON, eventos, `CLAUDE_CONFIG_DIR` en el entorno del hook) | HECHA con Claude Code 2.1.337 (ver hallazgos en `docs/HANDOFF.md`) |
 | 3a | **Oficina en canvas (UI web servida por el servidor)**: sala por cuenta, personajes con animación por estado, panel de agentes, reconexión. Arte procedural de reemplazo | HECHA |
 | 3d | **Oficina viva**: puerta de entrada/salida, caminar con pathfinding, sentarse, descansos (café, agua, sillón), sueño, actividad según herramienta (código, terminal, libro, globo), espera con urgencia creciente, confeti, ciclo día/noche, ventanas, reloj, gato | HECHA (arte procedural) |
 | 3b | Shell Tauri 2 (`src-tauri/`) + workflow `desktop.yml` que genera .dmg/.deb/.AppImage/.msi como artefactos | hecho (compila en CI en los 3 SO; no probado en una Mac real) |
