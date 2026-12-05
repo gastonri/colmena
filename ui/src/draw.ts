@@ -14,6 +14,18 @@ export function drawWall(ctx: CanvasRenderingContext2D, w: number, color: string
   ctx.fillStyle = "#111"; ctx.font = "bold 10px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(clock, cx, cy + 1);
 }
 
+/** Pizarra de pared: los garabatos crecen con la cantidad de agentes trabajando (0..n). Determinista. */
+export function drawWhiteboard(ctx: CanvasRenderingContext2D, x: number, y: number, working: number) {
+  ctx.fillStyle = "#8a8f9c"; ctx.fillRect(x - 2, y - 2, 38, 24);
+  ctx.fillStyle = "#f2f2ee"; ctx.fillRect(x, y, 34, 20);
+  const lines = Math.min(5, working * 2);
+  for (let i = 0; i < lines; i++) {
+    ctx.fillStyle = ["#d2574f", "#3f7fd6", "#2f2f2f"][i % 3]!;
+    ctx.fillRect(x + 3, y + 3 + i * 3.4, 8 + ((i * 7) % 16), 1.5);
+  }
+  if (working >= 3) { ctx.strokeStyle = "#d2574f"; ctx.strokeRect(x + 21, y + 11, 10, 6); }   // equipo a full: un recuadro de urgencia
+}
+
 export function drawFloor(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
   for (let ty = 2; ty < h / 16; ty++) for (let tx = 0; tx < w / 16; tx++) {
     ctx.fillStyle = shade(color, (tx + ty) % 2 ? 0.22 : 0.26); ctx.fillRect(tx * 16, ty * 16, 16, 16);

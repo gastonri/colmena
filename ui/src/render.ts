@@ -1,7 +1,7 @@
 import { clockFromHour, nightAlpha, skyColor } from "./ambient";
 import { isThinking, poseFor, screenFor, urgency } from "./activity";
 import { BODY_H, drawBody, drawBubble, drawDesk, shade, TILE } from "./art";
-import { drawCabinet, drawCat, drawCoffee, drawConfetti, drawFloor, drawPlant, drawSofaBack, drawSofaFront, drawWall, drawWater, drawZ } from "./draw";
+import { drawCabinet, drawCat, drawCoffee, drawConfetti, drawFloor, drawPlant, drawSofaBack, drawSofaFront, drawWall, drawWhiteboard, drawWater, drawZ } from "./draw";
 import { geomOf, seatLocal } from "./geom";
 import { layoutOffice, UNKNOWN, type Office, type Room } from "./layout";
 import { Sim, type Actor } from "./sim";
@@ -38,6 +38,7 @@ function drawRoom(ctx: CanvasRenderingContext2D, r: Room, office: Office, agents
 
   drawFloor(ctx, w, h, col);
   drawWall(ctx, w, col, skyColor(hour), g.windows, clockFromHour(hour), g.clock.x, g.clock.y);
+  drawWhiteboard(ctx, 66, 5, mine.filter((a) => a.status === "working").length);
   ctx.fillStyle = "#fff"; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
   ctx.fillText(r.account.id === UNKNOWN ? "sin cuenta" : r.account.name, 8, 14);
 
